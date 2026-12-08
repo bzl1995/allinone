@@ -1,6 +1,24 @@
 (() => {
   "use strict";
 
+  // 局域网 HTTP 下 crypto.randomUUID 不可用，退回到 getRandomValues。
+  function randomId() {
+    try {
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+    } catch { /* fall through */ }
+    const bytes = new Uint8Array(16);
+    try {
+      crypto.getRandomValues(bytes);
+    } catch {
+      for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let hex = "";
+    for (let i = 0; i < 16; i++) hex += bytes[i].toString(16).padStart(2, "0");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
   const STORE = "serene-personal-workspace-v1";
   const RESET_MARKER = `${STORE}:cleared`;
   const DEVICE_STORE = "kinetic-life-os:device";
@@ -43,7 +61,6 @@
     milestone: ["长期待办", "Long-term task"],
     event: ["重要日期", "Important date"],
     inspiration: ["灵感记录", "Inspiration"],
-    health: ["健康与日常记录", "Health & daily records"],
     routine: ["日常项目", "Daily routine"],
     workout: ["运动安排", "Workout plan"],
     training: ["专项训练", "Supplementary training"],
@@ -564,13 +581,13 @@
     const paths = {
       home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10.5V20h14v-9.5"/><path d="M9 20v-6h6v6"/>',
       work: '<path d="M3 7h7l2 2h9v10H3z"/><path d="M3 7V5h7l2 2"/>',
-      health: '<path d="M20.8 5.8a5.5 5.5 0 0 0-7.8 0L12 6.9l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.4a5.5 5.5 0 0 0 0-7.8z"/>',
       fitness: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
       tasks: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>',
       event: '<path d="M5 21V4"/><path d="M5 5h11l-2 4 2 4H5"/>',
       footprints: '<circle cx="7" cy="7" r="2"/><circle cx="16" cy="9" r="2"/><circle cx="8" cy="16" r="2"/><circle cx="17" cy="18" r="2"/>',
       settings: '<path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/>',
-      search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'
+      search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+      more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'
     };
     return `<svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.home}</svg>`;
   }
@@ -582,7 +599,6 @@
   const pages = [
     ["home", "总览", "home"],
     ["work", "项目推进", "work"],
-    ["health", "健康管理", "health"],
     ["fitness", "健身计划", "fitness"],
     ["reminders", "日常提醒", "tasks"],
     ["calendar", "日历看板", "event"],
@@ -590,12 +606,27 @@
     ["settings", "设置与备份", "settings"]
   ];
   const pageNames = Object.fromEntries(pages.map(([id, label]) => [id, label]));
+  const mobileNavPageIds = ["home", "work", "reminders", "calendar"];
+  const mobileMorePageIds = ["fitness", "footprints", "settings"];
+  const mobilePageLabels = {
+    home: ["总览", "Home"],
+    work: ["项目", "Projects"],
+    fitness: ["健身", "Fitness"],
+    reminders: ["提醒", "Tasks"],
+    calendar: ["日历", "Calendar"],
+    footprints: ["轨迹", "Trail"],
+    settings: ["设置", "Settings"]
+  };
+  function mobilePageLabel(id, fallback) {
+    const entry = mobilePageLabels[id];
+    return entry ? uiText(entry[0], entry[1]) : fallback;
+  }
 
   document.body.innerHTML = `
     <a class="skip-link" href="#v2Main">跳到主要内容</a>
     <div class="v2-shell">
       <aside class="v2-sidebar${sidebarCollapsed ? " is-collapsed" : ""}">
-        <div class="v2-brand"><span class="v2-logo" aria-hidden="true">${smileyLogoMarkup()}</span><div><strong>个人工作台</strong><span>${uiText("LIFE OS · 本地版", "LIFE OS · Local edition")}</span></div></div>
+        <div class="v2-brand"><span class="v2-logo" aria-hidden="true">${smileyLogoMarkup()}</span><div><strong>个人工作台</strong><span>${uiText("ALLINONE · 本地", "ALLINONE · Local")}</span></div></div>
         <nav class="v2-nav" aria-label="主导航">
           ${pages.map(([id, label, iconName]) => `<a href="#${id}" data-page="${id}" aria-label="${label}">${icon(iconName)}<span>${label}</span></a>`).join("")}
         </nav>
@@ -627,12 +658,14 @@
             <section class="section home-overview-section">
               <article class="card home-stats-card">
                 <div class="card-head"><div><h3>完成概览</h3><small>工作、待办和年度目标的当前状态</small></div></div>
-                <div class="home-stats-grid" id="homeStats"></div>
+                <div class="home-stat-list" id="homeStats"></div>
               </article>
             </section>
             <section class="section">
-              <div class="section-head"><div><h3>今天要做</h3><p>可直接修改，内容与日常提醒、日历同步。</p></div><button class="btn secondary" data-page="reminders">打开日常提醒</button></div>
-              <div class="grid grid-3" id="homeTasks"></div>
+              <article class="card home-tasks-card">
+                <div class="card-head"><div><h3>今天要做</h3><small>可直接修改，内容与日常提醒、日历同步。</small></div><button class="text-btn" data-page="reminders">打开日常提醒</button></div>
+                <div class="home-task-list" id="homeTasks"></div>
+              </article>
             </section>
             <section class="section grid home-top">
               <div class="home-left-stack">
@@ -649,7 +682,7 @@
                 </article>
               </div>
               <article class="card progress-overview-card">
-                <div class="card-head"><div><h3>进度概览</h3><small>工作推进与年度方向</small></div><button class="edit-btn" data-action="toggle-goal-edit">编辑</button></div>
+                <div class="card-head"><div><h3>进度概览</h3><small>工作推进与年度方向</small></div><div class="card-head-actions"><button class="text-btn" data-action="ai-plan">AI 拆分</button><button class="edit-btn" data-action="toggle-goal-edit">编辑</button></div></div>
                 <div class="goal-divider"><strong>年度目标</strong></div>
                 <div id="homeGoals" tabindex="0" aria-label="年度目标列表"></div>
               </article>
@@ -660,39 +693,9 @@
             <div class="page-heading"><h2 data-i18n-key="项目推进">项目推进</h2><p data-i18n-key="管理工作与长期项目，记录每一次推进，并随时回看完整历史。">管理工作与长期项目，记录每一次推进，并随时回看完整历史。</p></div>
             <section class="section"><article class="card"><div class="card-head"><div><h3>项目总进度</h3><small>${uiText("与下方项目状态和进度实时同步", "Synced with project status and progress below")}</small></div></div><div class="project-overview" id="projectOverview"></div></article></section>
             <section class="section project-list-section">
-              <div class="section-head project-section-head"><div><h3>正在推进</h3><p>状态、进度和下一步会自动保存。</p></div><div class="project-section-actions"><label class="project-filter"><span>状态</span><select class="select" id="projectStatusFilter" aria-label="按状态筛选项目"><option value="all">全部状态</option></select></label><label class="project-filter"><span>领域</span><select class="select" id="projectAreaFilter" aria-label="按领域筛选项目"><option value="all">全部领域</option></select></label><button class="btn green" data-action="add-project">＋ 新项目</button></div></div>
+              <div class="section-head project-section-head"><div><h3>正在推进</h3><p>状态、进度和下一步会自动保存。</p></div><div class="project-section-actions"><label class="project-filter"><span>状态</span><select class="select" id="projectStatusFilter" aria-label="按状态筛选项目"><option value="all">全部状态</option></select></label><label class="project-filter"><span>领域</span><select class="select" id="projectAreaFilter" aria-label="按领域筛选项目"><option value="all">全部领域</option></select></label><button class="btn secondary" data-action="ai-plan">AI 拆分</button><button class="btn green" data-action="add-project">＋ 新项目</button></div></div>
               <div class="project-area-tools"><button class="text-btn" type="button" data-action="manage-project-areas">管理领域</button></div>
               <div class="project-list" id="projectList"></div>
-            </section>
-          </section>
-
-          <section class="v2-screen" data-screen="health">
-            <div class="page-heading"><h2 data-i18n-key="健康记录">健康记录</h2><p data-i18n-key="记录体重、饮水、饮食与每日状态，重点观察连续变化。">记录体重、饮水、饮食与每日状态，重点观察连续变化。</p></div>
-            <section class="section grid health-layout">
-              <article class="card health-trend-card">
-                <div class="card-head"><div><h3 id="healthTrendTitle">体重趋势</h3><small id="healthTrendSubtitle">按日期形成折线趋势</small></div><div class="trend-switcher" role="group" aria-label="切换健康趋势"><button class="trend-arrow" type="button" data-action="health-trend-prev" aria-label="上一个趋势面板">‹</button><button class="trend-arrow" type="button" data-action="health-trend-next" aria-label="下一个趋势面板">›</button></div></div>
-                <div id="healthTrendPanel"></div>
-              </article>
-              <article class="card">
-                <div class="card-head"><div><h3>今日状态</h3><small id="healthDateLabel"></small></div></div>
-                <div class="field"><label for="moodInput">心情</label><select class="select" id="moodInput"><option value="">尚未记录</option><option>很好</option><option>平稳</option><option>一般</option><option>低落</option></select></div>
-                <div class="field" style="margin-top:12px"><label for="energyInput">精力</label><select class="select" id="energyInput"><option value="">尚未记录</option><option>充足</option><option>正常</option><option>偏低</option><option>疲惫</option></select></div>
-                <div class="field" style="margin-top:12px"><label for="calorieInput">饮食热量（可选）</label><input class="input" id="calorieInput" type="number" step="100" min="0" inputmode="numeric" placeholder="例如：1800" /></div>
-                <button class="btn secondary" data-action="save-health" style="margin-top:14px">保存状态</button>
-              </article>
-            </section>
-            <section class="section grid grid-2">
-              <article class="card">
-                <div class="card-head"><div><h3>今日饮水</h3><small>每杯按约 250 毫升估算</small></div><span class="tag blue" id="waterLabel">0 / 8 杯</span></div>
-                <div class="water-meter" id="waterMeter"></div>
-                <div class="form-row"><button class="btn green" data-action="water-plus">＋ 记录一杯</button><button class="btn secondary" data-action="water-minus">减少一杯</button></div>
-              </article>
-              <article class="card">
-                <div class="card-head"><div><h3>饮食简记</h3><small>记录主要食物和大致份量</small></div></div>
-                <label class="sr-only" for="foodInput">饮食简记</label>
-                <textarea class="textarea" id="foodInput" placeholder="早餐：……&#10;午餐：……&#10;晚餐：……"></textarea>
-                <button class="btn secondary" data-action="save-food" style="margin-top:10px">保存饮食记录</button>
-              </article>
             </section>
           </section>
 
@@ -723,8 +726,10 @@
               </article>
             </section>
             <section class="section">
-              <div class="section-head"><div><h3>专项训练</h3><p>动作和建议频次保持同一行，作为现有计划的灵活补充。</p></div><div class="section-actions" id="supplementTrainingSectionActions"></div></div>
-              <div class="grid grid-3 training-panels" id="supplementTrainingPanels"></div>
+              <article class="card training-section-card">
+                <div class="card-head"><div><h3>专项训练</h3><small>动作和建议频次保持同一行，作为现有计划的灵活补充。</small></div><div class="section-actions" id="supplementTrainingSectionActions"></div></div>
+                <div class="grid grid-3 training-panels" id="supplementTrainingPanels"></div>
+              </article>
             </section>
           </section>
 
@@ -786,16 +791,11 @@
                     </div>
                     <div class="calendar-caption" id="calendarCaption"></div>
                   </div>
-                  <div class="calendar-health-pane day-dashboard" id="calendarHealthPanel"></div>
                 </div>
               </article>
               <div class="calendar-detail-grid">
                 <article class="card day-dashboard" id="calendarWorkoutPanel"></article>
-                <article class="card day-dashboard" id="calendarWorkPanel"></article>
-              </div>
-              <div class="calendar-bottom-grid">
                 <article class="card day-dashboard" id="calendarProjectLogPanel"></article>
-                <article class="card day-dashboard calendar-inspiration-panel" id="calendarInspirationPanel"></article>
               </div>
             </section>
           </section>
@@ -816,18 +816,31 @@
               <article class="card settings-card"><h3>数据备份</h3><p>导出 JSON 备份后，可以在另一台设备恢复工作台数据。</p><div class="settings-actions"><button class="btn green" data-action="export">导出备份</button><label class="btn secondary file-btn">导入备份<input id="importInput" type="file" accept="application/json,.json" aria-label="选择备份文件" /></label></div></article>
               <article class="card settings-card" id="autoBackupSettings" data-no-translate="true"></article>
               <article class="card settings-card" id="backupSyncSettings" data-no-translate="true"></article>
+              <article class="card settings-card" id="syncPanel" data-no-translate="true"></article>
+              <article class="card settings-card" id="aiSettings" data-no-translate="true"></article>
               <article class="card settings-card"><h3>清除当前设备记录</h3><p>此操作会清除当前浏览器中的工作台记录，且无法撤销。</p><div class="settings-actions"><button class="btn danger" data-action="reset">清除全部记录</button></div></article>
               <article class="card settings-card"><h3 data-i18n-key="隐私与开源许可">隐私与开源许可</h3><p data-i18n-key="了解本地数据如何保存，以及本项目采用的开源许可。">了解本地数据如何保存，以及本项目采用的开源许可。</p><div class="settings-actions"><a class="btn secondary" href="https://github.com/daoyi2026/kinetic-life-os/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer" data-i18n-key="查看隐私政策">查看隐私政策</a><a class="btn secondary" href="https://github.com/daoyi2026/kinetic-life-os/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n-key="查看 GPL-3.0 许可">查看 GPL-3.0 许可</a></div></article>
             </section>
           </section>
 
-          <footer class="v2-footer"><span class="footer-version" data-no-translate="true">${uiText(`KINETIC LIFE OS · 本地保存 · ${APP_VERSION}`, `KINETIC LIFE OS · Local storage · ${APP_VERSION}`)}</span><span class="footer-contacts"><a class="footer-contact-link" href="https://xhslink.cn/o/3tsw6s41VuJ" target="_blank" rel="noopener noreferrer" aria-label="联系作者的小红书主页" title="联系作者的小红书主页"><img src="assets/xiaohongshu.svg?v=1" width="28" height="14" alt="" /></a><a class="footer-contact-link" href="mailto:daoyi.career@gmail.com" aria-label="发送邮件给作者" title="daoyi.career@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg></a></span></footer>
+          <footer class="v2-footer"><span class="footer-version" data-no-translate="true">${uiText(`allinone · 记录保存在当前设备 · ${APP_VERSION}`, `allinone · Saved on this device · ${APP_VERSION}`)}</span><span class="footer-contacts"><a class="footer-contact-link" href="https://xhslink.cn/o/3tsw6s41VuJ" target="_blank" rel="noopener noreferrer" aria-label="联系作者的小红书主页" title="联系作者的小红书主页"><img src="assets/xiaohongshu.svg?v=1" width="28" height="14" alt="" /></a><a class="footer-contact-link" href="mailto:daoyi.career@gmail.com" aria-label="发送邮件给作者" title="daoyi.career@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg></a></span></footer>
         </div>
       </main>
     </div>
     <nav class="mobile-nav-v2" aria-label="移动端导航">
-      ${pages.slice(0, 4).concat([pages[5], pages[6]]).map(([id, label, iconName]) => `<a href="#${id}" data-page="${id}">${icon(iconName)}<span>${label.replace("计划", "")}</span></a>`).join("")}
+      ${mobileNavPageIds.map((id) => {
+        const [label, iconName] = pages.find(([pageId]) => pageId === id)?.slice(1) || [];
+        return `<a href="#${id}" data-page="${id}" title="${label}" aria-label="${label}">${icon(iconName)}<span>${mobilePageLabel(id, label)}</span></a>`;
+      }).join("")}
+      <button type="button" class="mobile-nav-more" id="mobileMoreButton" data-action="toggle-more-menu" aria-expanded="false" aria-controls="mobileMoreSheet">${icon("more")}<span>${uiText("更多", "More")}</span></button>
     </nav>
+    <div class="mobile-more-backdrop" id="mobileMoreBackdrop" data-action="close-more-menu" hidden></div>
+    <div class="mobile-more-sheet" id="mobileMoreSheet" role="menu" aria-label="${uiText("更多页面", "More pages")}" hidden>
+      ${mobileMorePageIds.map((id) => {
+        const [label, iconName] = pages.find(([pageId]) => pageId === id)?.slice(1) || [];
+        return `<a class="mobile-more-item" href="#${id}" data-page="${id}" role="menuitem">${icon(iconName)}<span>${mobilePageLabel(id, label)}</span></a>`;
+      }).join("")}
+    </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <dialog class="backup-import-dialog" id="backupImportDialog" aria-labelledby="backupImportTitle" data-no-translate="true">
       <h2 id="backupImportTitle">${uiText("确认导入备份", "Review backup import")}</h2>
@@ -926,12 +939,12 @@
     languageObserver?.disconnect();
     try {
       document.documentElement.lang = currentLanguage === "en" ? "en" : "zh-CN";
-      document.title = currentLanguage === "en" ? "Personal Workbench · Kinetic Life OS" : "个人工作台 · Kinetic Life OS";
+      document.title = currentLanguage === "en" ? "allinone · 个人工作台" : "allinone · 个人工作台";
       const brandEdition = document.querySelector(".v2-brand > div > span");
-      const brandEditionText = currentLanguage === "en" ? "LIFE OS · Local edition" : "LIFE OS · 本地版";
+      const brandEditionText = currentLanguage === "en" ? "ALLINONE · Local" : "ALLINONE · 本地";
       if (brandEdition && brandEdition.textContent !== brandEditionText) brandEdition.textContent = brandEditionText;
       const footer = document.querySelector(".footer-version");
-      const footerText = currentLanguage === "en" ? `KINETIC LIFE OS · Local storage · ${APP_VERSION}` : `KINETIC LIFE OS · 本地保存 · ${APP_VERSION}`;
+      const footerText = currentLanguage === "en" ? `allinone · Saved on this device · ${APP_VERSION}` : `allinone · 记录保存在当前设备 · ${APP_VERSION}`;
       if (footer && footer.textContent !== footerText) footer.textContent = footerText;
       const languageToggle = document.getElementById("languageToggle");
       const languageToggleText = currentLanguage === "en" ? "中文" : "EN";
@@ -1230,6 +1243,7 @@
         { id: "priority-later", label: "随后", text: "完成项目的第一个可见版本", detail: "先做出可用初版，再根据实际反馈继续优化。" }
       ],
       projectAreas: [],
+      plans: [],
       projects: [
         { id: "p-work", title: "季度项目推进", description: "整理项目目标、行动节奏和阶段成果，持续记录每一次推进。", symbol: "↗", area: "工作与成长", status: "进行中", progress: 25, next: "确定本周需要交付的最小成果。", logs: [], createdAt, completed: false },
         { id: "p-research", title: "专题研究整理", description: "围绕一个感兴趣的主题整理资料、问题和阶段性结论。", symbol: "✉", area: "学习与兴趣", status: "进行中", progress: 25, next: "整理研究框架并完成第一轮资料归档。", logs: [], createdAt, completed: false },
@@ -1272,6 +1286,7 @@
       goals: [],
       priorities: [],
       projects: [],
+      plans: [],
       projectAreas: ["其他"],
       milestones: [],
       events: [],
@@ -1957,6 +1972,7 @@
         goals: Array.isArray(input.goals) ? input.goals : base.goals,
         priorities: Array.isArray(input.priorities) ? input.priorities : base.priorities,
         projects: Array.isArray(input.projects) ? input.projects : base.projects,
+        plans: Array.isArray(input.plans) ? input.plans : [],
         projectAreas: normalizeProjectAreas(input.projectAreas, Array.isArray(input.projects) ? input.projects : base.projects),
         milestones: Array.isArray(input.milestones) ? input.milestones : base.milestones,
         events: Array.isArray(input.events) ? input.events.map((event) => ({ ...event, repeat: ["weekly", "monthly", "yearly"].includes(event?.repeat) ? event.repeat : "none" })) : [],
@@ -2042,6 +2058,42 @@
         project.completed = project.completed === true || project.status === "已完成";
         project.goalId = merged.goals.some((goal) => goal.id === project.goalId) ? String(project.goalId) : "";
       });
+      const planProjectIds = new Set(merged.projects.map((project) => project.id));
+      const planIds = new Set();
+      merged.plans = (Array.isArray(merged.plans) ? merged.plans : [])
+        .filter((item) => item && typeof item === "object")
+        .map((item) => {
+          const projectId = planProjectIds.has(String(item.projectId || "")) ? String(item.projectId) : "";
+          const title = String(item.title || "").trim().slice(0, 80);
+          if (!projectId || !title) return null;
+          let id = String(item.id || "");
+          if (!id || planIds.has(id)) id = uid("plan");
+          planIds.add(id);
+          const project = merged.projects.find((candidate) => candidate.id === projectId);
+          return {
+            id,
+            projectId,
+            goalId: String(item.goalId || project?.goalId || ""),
+            title,
+            objective: String(item.objective || item.description || "").trim().slice(0, 300),
+            startDate: isDateKey(item.startDate) ? item.startDate : "",
+            endDate: isDateKey(item.endDate) ? item.endDate : "",
+            status: ["未开始", "进行中", "已完成"].includes(item.status) ? item.status : "未开始",
+            createdAt: isDateKey(item.createdAt) ? item.createdAt : "",
+            completed: item.completed === true || item.status === "已完成",
+            completedAt: isDateKey(item.completedAt) ? item.completedAt : ""
+          };
+        })
+        .filter(Boolean);
+      Object.values(merged.days).forEach((day) => {
+        (Array.isArray(day?.tasks) ? day.tasks : []).forEach((task) => {
+          if (!task || typeof task !== "object") return;
+          if (task.planId && !planIds.has(String(task.planId))) {
+            task.planId = "";
+            task.projectId = "";
+          }
+        });
+      });
       merged.milestones.forEach((item) => {
         item.createdAt = isDateKey(item.createdAt) ? item.createdAt : "";
         item.completedAt = isDateKey(item.completedAt) ? item.completedAt : "";
@@ -2092,7 +2144,7 @@
 
   let state = loadState();
   let lastSavedContent = backupDataContent(state);
-  let deviceId = localStorage.getItem(DEVICE_STORE) || crypto.randomUUID();
+  let deviceId = localStorage.getItem(DEVICE_STORE) || randomId();
   localStorage.setItem(DEVICE_STORE, deviceId);
   state.projectAreas = normalizeProjectAreas(state.projectAreas, state.projects);
   let backupPreferences = readBackupPreferences();
@@ -2109,7 +2161,7 @@
   let selectedDate = todayKey();
   let selectedFitnessDate = todayKey();
   const projectReviewDates = new Map();
-  const calendarPanelDates = { workout: selectedDate, work: selectedDate, projects: selectedDate, inspiration: selectedDate };
+  const calendarPanelDates = { workout: selectedDate, projects: selectedDate };
   let monthCursor = fromKey(todayKey());
   monthCursor.setDate(1);
   let calendarYear = fromKey(todayKey()).getFullYear();
@@ -2131,6 +2183,7 @@
   let editingPriorities = false;
   const editingProjectIds = new Set();
   const projectTextDrafts = new Map();
+  let planDraftProjectId = "";
   let projectDragState = null;
   let editingMasterTodos = false;
   let masterTodosExpanded = false;
@@ -2139,11 +2192,7 @@
   let editingWorkoutDate = null;
   let workoutDraft = null;
   let workoutDragState = null;
-  let editingCalendarHealthDate = null;
   const expandedCalendarPanels = new Set();
-  let calendarHealthDraft = null;
-  let calendarHealthInitialDraft = null;
-  let calendarHealthDraftDirty = false;
   let editingRoutines = false;
   let routineDragState = null;
   let monthlyActivityMonth = todayKey().slice(0, 7);
@@ -2156,9 +2205,6 @@
   let footprintsMonthFilter = "all";
   let footprintsZoom = 3;
   let footprintsExpanded = false;
-  const HEALTH_TREND_PANELS = ["weight", "mood", "water", "calories"];
-  let healthTrendPanel = "weight";
-  let calorieTableExpanded = false;
   let viewingHomeInspiration = false;
   let breezeEntryIndex = 0;
   let homeBreezeEntryIndex = 0;
@@ -2342,7 +2388,7 @@
     const content = backupDataContent(state);
     if (!state._sync?.revision || content !== lastSavedContent) {
       const previous = state._sync || {};
-      state._sync = { revision: crypto.randomUUID(), ancestors: [...new Set([previous.revision, ...(previous.ancestors || [])].filter(Boolean))].slice(0, 128), modifiedAt: new Date().toISOString(), deviceId };
+      state._sync = { revision: randomId(), ancestors: [...new Set([previous.revision, ...(previous.ancestors || [])].filter(Boolean))].slice(0, 128), modifiedAt: new Date().toISOString(), deviceId };
     }
     localStorage.removeItem(RESET_MARKER);
     localStorage.setItem(STORE, JSON.stringify(state));
@@ -2634,7 +2680,7 @@
       save();
       const exportedAt = new Date().toISOString();
       const payload = backupPayload(exportedAt);
-      const fileName = `life-workbench-backup-${exportedAt.replace(/[:.]/g, "-")}-${crypto.randomUUID()}.json`;
+      const fileName = `life-workbench-backup-${exportedAt.replace(/[:.]/g, "-")}-${randomId()}.json`;
       const file = await backupDirectory.getFileHandle(fileName, { create: true });
       writer = await file.createWritable();
       await writer.write(payload);
@@ -2814,10 +2860,45 @@
     return state.projects.filter((project) => project.goalId === goal.id);
   }
 
+  /* 层级：目标 → 项目（一个目标一个项目）→ 计划 → 任务（按日期存在 days 里） */
+
+  function plansForProject(project) {
+    const projectId = typeof project === "string" ? project : project?.id;
+    if (!projectId) return [];
+    return (Array.isArray(state.plans) ? state.plans : [])
+      .filter((plan) => plan.projectId === projectId)
+      .sort((a, b) => String(a.startDate || "9999").localeCompare(String(b.startDate || "9999")) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+  }
+
+  function planTaskRows(plan) {
+    const planId = typeof plan === "string" ? plan : plan?.id;
+    if (!planId) return [];
+    const rows = [];
+    Object.entries(state.days).forEach(([date, day]) => {
+      (Array.isArray(day?.tasks) ? day.tasks : []).forEach((task) => {
+        if (task && task.planId === planId) rows.push({ date, task });
+      });
+    });
+    return rows.sort((a, b) => a.date.localeCompare(b.date) || String(a.task.text).localeCompare(String(b.task.text)));
+  }
+
+  function planProgress(plan) {
+    const rows = planTaskRows(plan);
+    if (!rows.length) return 0;
+    const done = rows.filter((row) => row.task.done).length;
+    return Math.round((done / rows.length) * 100);
+  }
+
+  function projectProgress(project) {
+    const plans = plansForProject(project);
+    if (!plans.length) return Math.max(0, Math.min(100, Number(project.progress) || 0));
+    return Math.round(plans.reduce((sum, plan) => sum + planProgress(plan), 0) / plans.length);
+  }
+
   function goalProgress(goal) {
     const linked = linkedProjectsForGoal(goal);
     if (!linked.length) return Math.max(0, Math.min(100, Number(goal.progress) || 0));
-    return Math.round(linked.reduce((sum, project) => sum + Math.max(0, Math.min(100, Number(project.progress) || 0)), 0) / linked.length);
+    return Math.round(linked.reduce((sum, project) => sum + projectProgress(project), 0) / linked.length);
   }
 
   function overallProgress() {
@@ -2840,6 +2921,33 @@
   function completedProjectsThisYear(date = todayKey()) {
     const year = date.slice(0, 4);
     return state.projects.filter((project) => isCompletedProject(project) && String(project.completedAt || project.updatedAt || "").startsWith(year)).length;
+  }
+
+  // 当年项目：未完成的全算，已完成的只算今年归档的
+  function projectsThisYear(date = todayKey()) {
+    const year = date.slice(0, 4);
+    return state.projects
+      .filter((project) => !isCompletedProject(project) || String(project.completedAt || project.updatedAt || "").startsWith(year))
+      .sort((a, b) => Number(isCompletedProject(a)) - Number(isCompletedProject(b))
+        || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  }
+
+  function homeFocusProjectsMarkup() {
+    const projects = projectsThisYear();
+    if (!projects.length) {
+      return `<div class="focus-empty"><p>${uiText("今年还没有项目，可以先建一个。", "No projects this year yet. Create one to get started.")}</p><button class="btn secondary" type="button" data-action="add-project">＋ ${uiText("新建项目", "New project")}</button></div>`;
+    }
+    return `<div class="focus-project-list">${projects.map((project) => {
+      const done = isCompletedProject(project);
+      const progress = projectProgress(project);
+      const status = done ? uiText("已完成", "Completed") : (project.status || "");
+      return `<button class="focus-project${done ? " is-done" : ""}" type="button" data-action="open-project" data-id="${esc(project.id)}">
+        <span class="focus-project-top"><strong>${esc(project.title)}</strong><b>${progress}%</b></span>
+        <span class="focus-project-meta">${esc([project.area, status].filter(Boolean).join(" · ") || uiText("未分类", "Uncategorized"))}</span>
+        <span class="progress-track"><span style="width:${progress}%"></span></span>
+        ${project.next ? `<span class="focus-project-next">${esc(uiText("下一步", "Next"))}：${esc(project.next)}</span>` : ""}
+      </button>`;
+    }).join("")}</div>`;
   }
 
   function projectLogsOn(key) {
@@ -2902,10 +3010,6 @@
     return [...todos, ...projects].sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""));
   }
 
-  function weightOn(key) {
-    return [...state.weightHistory].reverse().find((entry) => entry.date === key);
-  }
-
   function eventOccursOn(event, key) {
     if (!isDateKey(event.date) || !isDateKey(key) || key < event.date) return false;
     if (event.date === key || event.repeat === "none" || !event.repeat) return event.date === key;
@@ -2927,9 +3031,9 @@
 
   function hasDayInformation(key) {
     const day = state.days[key];
-    if (!day) return eventsOn(key).length > 0 || projectLogsOn(key).length > 0 || Boolean(weightOn(key));
-    return day.tasks.length > 0 || Boolean(day.notes || day.inspiration || day.inspirationEn || day.mood || day.energy || day.calories || day.food || day.water || day.fitness || day.workoutPlan) ||
-      Object.values(day.routines).some(Boolean) || eventsOn(key).length > 0 || projectLogsOn(key).length > 0 || Boolean(weightOn(key));
+    if (!day) return eventsOn(key).length > 0 || projectLogsOn(key).length > 0;
+    return day.tasks.length > 0 || Boolean(day.inspiration || day.inspirationEn || day.fitness || day.workoutPlan) ||
+      Object.values(day.routines).some(Boolean) || eventsOn(key).length > 0 || projectLogsOn(key).length > 0;
   }
 
   function monthTitle(date) {
@@ -2977,29 +3081,21 @@
     const plan = planFor(key);
     const workoutRequired = TRAINING_WEEKDAYS.includes(weekday) && plan.items.length > 0;
     const workoutDone = day.fitness === true;
-    const healthRecords = [
-      Boolean(weightOn(key)),
-      Number(day.water) > 0,
-      String(day.calories ?? "").trim() !== "" || String(day.food ?? "").trim() !== ""
-    ];
-    const healthCompleteCount = healthRecords.filter(Boolean).length;
     const projectUpdateCount = projectLogsOn(key).length;
     const routines = currentRoutineItems();
     const routineDoneCount = routines.filter((item) => day.routines?.[item.id]).length;
     const hasDailyReflection = Boolean(String(day.notes || "").trim() || localizedInspiration(day));
     let score = 0;
 
-    if (tasks.length) score += (tasksDone / tasks.length) * 30;
-    if (workoutRequired && workoutDone) score += 25;
-    else if (!workoutRequired && workoutDone) score += 8;
-    score += healthCompleteCount * 10;
-    score += Math.min(10, projectUpdateCount * 5);
-    if (routines.length) score += (routineDoneCount / routines.length) * 5;
-    if (day.mood || day.energy) score += 2;
-    if (hasDailyReflection) score += 3;
+    if (tasks.length) score += (tasksDone / tasks.length) * 40;
+    if (workoutRequired && workoutDone) score += 30;
+    else if (!workoutRequired && workoutDone) score += 10;
+    score += Math.min(15, projectUpdateCount * 7);
+    if (routines.length) score += (routineDoneCount / routines.length) * 10;
+    if (hasDailyReflection) score += 5;
 
     const coreComplete = tasks.length > 0 && tasksDone === tasks.length &&
-      (!workoutRequired || workoutDone) && healthCompleteCount === healthRecords.length;
+      (!workoutRequired || workoutDone);
     score = coreComplete ? 100 : Math.min(89, Math.round(score));
     const level = score === 0 ? 0 : score < 20 ? 1 : score < 40 ? 2 : score < 60 ? 3 : score < 90 ? 4 : 5;
     return { score, level, coreComplete };
@@ -3093,8 +3189,7 @@
       ? `${completionCopy} · ${esc(summary)}`
       : `<span class="calendar-activity-copy">${uiText("活动热度", "Activity level")} ${activity.score}%｜${esc(dailyActivitySummary(key))}</span>`;
     const dateTitle = `<strong>${esc(dayText(key))}${important}</strong>`;
-    const editButton = editingCalendarHealthDate === key && calendarHealthDraft ? "" : `<button class="text-btn" type="button" data-action="edit-calendar-health">${uiText("编辑", "Edit")}</button>`;
-    return showSummary ? `${dateTitle}${summaryCopy}` : `<div class="calendar-caption-head">${dateTitle}${editButton}</div>${summaryCopy}`;
+    return showSummary ? `${dateTitle}${summaryCopy}` : `<div class="calendar-caption-head">${dateTitle}</div>${summaryCopy}`;
   }
 
   function dailyActivitySummary(key) {
@@ -3115,8 +3210,6 @@
   function summaryText(key) {
     const day = state.days[key];
     const parts = [];
-    if (day?.mood) parts.push(currentLanguage === "en" ? `Mood ${day.mood}` : `心情 ${day.mood}`);
-    if (day?.water) parts.push(currentLanguage === "en" ? `Hydration ${day.water} cups` : `饮水 ${day.water} 杯`);
     if (day?.fitness) parts.push(uiText("训练已完成", "Workout completed"));
     if (projectLogsOn(key).length) parts.push(currentLanguage === "en" ? `${projectLogsOn(key).length} project updates` : `${projectLogsOn(key).length} 条项目记录`);
     return parts.join(" · ") || uiText("暂无当天记录", "No records for this day");
@@ -3134,7 +3227,7 @@
         [uiText("年度目标完成率", "Annual goal completion"), `${score}%`, uiText("关联项目实时计算", "Linked projects update this live")],
         [uiText("本月已完成待办", "Tasks completed this month"), `${monthStats.allDone}`, uiText("已完成待办", "Completed tasks")],
         [uiText("本年已完成项目", "Projects completed this year"), `${completedProjectsThisYear()}`, uiText("已归档项目", "Archived projects")]
-      ].map(([label, value, note]) => `<div class="home-stat"><span>${esc(label)}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></div>`).join("");
+      ].map(([label, value, note]) => `<div class="home-stat-row"><span class="home-stat-copy"><span>${esc(label)}</span><small>${esc(note)}</small></span><strong>${esc(value)}</strong></div>`).join("");
     }
 
     const homeGoals = document.getElementById("homeGoals");
@@ -3153,11 +3246,16 @@
         `).join("")}
         <button class="btn secondary goal-add-btn" data-action="add-goal">＋ 添加年度目标</button></div>`
       : `<div class="editable-list">${state.goals.map((goal) => `
-          <div class="editable-row" data-search-goal="${esc(goal.id)}">
-            <div class="editable-row-top"><div><strong>${esc(goal.title)}</strong><br><small>${esc(goal.area || "")}</small></div><b>${goalProgress(goal)}%</b></div>
-            <div class="progress-track"><span style="width:${goalProgress(goal)}%"></span></div>
+          <div class="goal-swipe-row" data-goal-swipe="${esc(goal.id)}">
+            <button class="goal-swipe-delete" type="button" data-action="delete-goal" data-id="${esc(goal.id)}" data-quick-delete="1" aria-label="删除年度目标 ${esc(goal.title)}">${uiText("删除", "Delete")}</button>
+            <div class="goal-swipe-content" data-search-goal="${esc(goal.id)}">
+              <div class="editable-row">
+                <div class="editable-row-top"><div><strong>${esc(goal.title)}</strong><br><small>${esc(goal.area || "")}</small></div><b>${goalProgress(goal)}%</b></div>
+                <div class="progress-track"><span style="width:${goalProgress(goal)}%"></span></div>
+              </div>
+            </div>
           </div>
-        `).join("")}</div>`;
+        `).join("")}</div>${state.goals.length ? `<small class="goal-swipe-hint">${uiText("左滑目标可删除", "Swipe left to delete")}</small>` : ""}`;
 
     const priorityCard = document.getElementById("homePriorityCard");
     const priorityTitle = document.getElementById("homePriorityTitle");
@@ -3182,15 +3280,13 @@
         </div>`;
     } else {
       if (priorityTitle) priorityTitle.textContent = uiText("近期重点", "Current focus");
-      if (prioritySubtitle) prioritySubtitle.textContent = uiText("当前阶段的行动、目的与下一步", "Current actions, purpose, and next steps");
+      if (prioritySubtitle) prioritySubtitle.textContent = uiText("今年的全部项目，点一项查看详情", "All projects this year; tap one for details");
       if (priorityToggle) {
         priorityToggle.textContent = uiText("记录灵感", "Log inspiration");
         priorityToggle.setAttribute("aria-label", uiText("查看今日灵感", "View today's inspiration"));
       }
-      if (priorityEdit) priorityEdit.hidden = false;
-      document.getElementById("homePriorities").innerHTML = editingPriorities
-        ? `<div class="editable-list">${state.priorities.map((item) => `<div class="field" data-search-priority="${esc(item.id)}"><span>${esc(item.label)}</span><input class="inline-input" data-priority-text="${item.id}" value="${esc(item.text)}" /><textarea class="textarea compact-textarea" data-priority-detail="${item.id}" placeholder="补充目的、背景或下一步">${esc(item.detail || "")}</textarea></div>`).join("")}</div>`
-        : `<div class="priority-view">${state.priorities.map((item) => `<div class="priority-item" data-search-priority="${esc(item.id)}"><small>${esc(item.label)}</small><span>${esc(item.text)}</span><p>${esc(item.detail || "")}</p></div>`).join("")}</div>`;
+      if (priorityEdit) priorityEdit.hidden = true;
+      document.getElementById("homePriorities").innerHTML = homeFocusProjectsMarkup();
     }
 
     // Keep the overview aligned with the same day's reminder data. The overview
@@ -3198,8 +3294,8 @@
     // visible so they can be reviewed or unchecked.
     const todayTasks = ensureDay(todayKey()).tasks.filter((task) => !task.done);
     document.getElementById("homeTasks").innerHTML = todayTasks.length
-      ? todayTasks.map((task) => `<article class="card home-task"><div class="home-task-row"><input class="check" type="checkbox" data-task-toggle="${task.id}" data-task-date="${todayKey()}" aria-label="完成 ${esc(task.text)}" /><input class="inline-input home-task-input" data-task-text="${task.id}" data-task-date="${todayKey()}" value="${esc(task.text)}" aria-label="修改今日事项" /></div></article>`).join("")
-      : '<div class="empty-state">今天没有未完成事项。</div>';
+      ? todayTasks.map((task) => `<div class="home-task-row"><input class="check" type="checkbox" data-task-toggle="${task.id}" data-task-date="${todayKey()}" aria-label="完成 ${esc(task.text)}" /><input class="inline-input home-task-input" data-task-text="${task.id}" data-task-date="${todayKey()}" value="${esc(task.text)}" aria-label="修改今日事项" /></div>`).join("")
+      : `<div class="empty-state">${uiText("今天没有未完成事项。", "Nothing left for today.")}</div>`;
     renderCalendars();
   }
 
@@ -3331,28 +3427,13 @@
     (data.priorities || []).forEach((item) => add("priority", item.id, item.text, [item.label, item.detail].filter(Boolean).join(" · ")));
     (data.milestones || []).forEach((item) => add("milestone", item.id, item.title, [item.note, item.done ? "已完成 Completed" : ""].filter(Boolean).join(" · ")));
     (data.events || []).forEach((event) => add("event", event.id, event.title, event.copy, event.date));
-    const weights = new Map((data.weightHistory || []).map((item) => [item.date, item.weight]));
-    const routineNames = new Map((data.routineItems || []).map((item) => [item.id, item.title]));
-    const dates = new Set([...Object.keys(data.days || {}), ...weights.keys()]);
+    const dates = new Set(Object.keys(data.days || {}));
     dates.forEach((date) => {
       if (!isDateKey(date)) return;
       const day = data.days?.[date] || {};
       (day.tasks || []).forEach((task) => add("task", task.id, task.text, [task.area, task.done ? "已完成 Completed" : "待完成 Pending"].filter(Boolean).join(" · "), date));
       const inspiration = [...new Set([day.inspiration, day.inspirationEn].filter(Boolean))].join("\n");
       if (inspiration.trim()) add("inspiration", date, "", inspiration, date);
-      const health = [];
-      if (day.mood) health.push(`心情 Mood: ${day.mood}`);
-      if (day.energy) health.push(`精力 Energy: ${day.energy}`);
-      if (Number(day.water) > 0) health.push(`饮水 Hydration: ${day.water} 杯 cups`);
-      if (weights.has(date)) health.push(`体重 Weight: ${weights.get(date)} kg`);
-      if (String(day.calories ?? "").trim()) health.push(`热量 Calories: ${day.calories} kcal`);
-      if (day.food) health.push(`饮食 Food: ${day.food}`);
-      if (day.notes) health.push(`复盘 Review: ${day.notes}`);
-      if (day.fitness) health.push(`运动已完成 Workout completed: ${planFor(date, data).title}`);
-      Object.entries(day.routines || {}).forEach(([id, done]) => {
-        if (done && routineNames.has(id)) health.push(`日常项目已完成 Routine completed: ${routineNames.get(id)}`);
-      });
-      if (health.length) add("health", date, "", health.join(" · "), date);
     });
     (data.routineItems || []).forEach((item) => add("routine", item.id, item.title, item.detail));
     (data.supplementaryTraining || []).forEach((panel) => add("training", panel.id, panel.title, [panel.note, ...(panel.rows || []).map((row) => `${row.action || ""} ${row.frequency || ""}`)].filter(Boolean).join(" · ")));
@@ -3503,9 +3584,6 @@
       switchPage("calendar");
       openInspirationRecord(entry.date);
       target = document.getElementById("inspirationModalText");
-    } else if (entry.type === "health") {
-      switchPage("calendar");
-      target = document.getElementById("calendarHealthPanel");
     } else if (entry.type === "goal" || entry.type === "priority") {
       if (entry.type === "priority") viewingHomeInspiration = false;
       switchPage("home");
@@ -3607,6 +3685,55 @@
     return true;
   }
 
+  function planTaskRowMarkup(row) {
+    const { date, task } = row;
+    return `<label class="plan-task${task.done ? " done" : ""}">
+      <input class="check" type="checkbox" data-task-toggle="${esc(task.id)}" data-task-date="${esc(date)}" ${task.done ? "checked" : ""} aria-label="${esc(uiText("切换任务完成状态", "Toggle task"))}" />
+      <span class="plan-task-text">${esc(task.text)}</span>
+      <time datetime="${esc(date)}">${esc(date.slice(5))}</time>
+    </label>`;
+  }
+
+  function projectPlansMarkup(project) {
+    const plans = plansForProject(project);
+    const draft = planDraftProjectId === project.id
+      ? `<form class="plan-draft" data-plan-create="${esc(project.id)}">
+          <input class="input" name="title" maxlength="80" placeholder="${esc(uiText("计划名称，例如：准备期 / 执行期", "Plan name"))}" required />
+          <div class="plan-draft-row">
+            <input class="input" name="startDate" type="date" aria-label="${esc(uiText("开始日期", "Start date"))}" />
+            <input class="input" name="endDate" type="date" aria-label="${esc(uiText("结束日期", "End date"))}" />
+            <button class="btn green" type="submit">${uiText("保存", "Save")}</button>
+            <button class="btn secondary" type="button" data-action="cancel-plan">${uiText("取消", "Cancel")}</button>
+          </div>
+        </form>`
+      : "";
+    const blocks = plans.map((plan) => {
+      const tasks = planTaskRows(plan);
+      const done = tasks.filter((row) => row.task.done).length;
+      const progress = planProgress(plan);
+      const range = plan.startDate ? `${plan.startDate.slice(5)}${plan.endDate ? " – " + plan.endDate.slice(5) : ""}` : "";
+      const meta = [range, tasks.length ? `${done}/${tasks.length} 项任务` : uiText("还没有任务", "No tasks yet")].filter(Boolean).join(" · ");
+      return `<div class="plan-block" data-plan="${esc(plan.id)}">
+        <div class="plan-head">
+          <div class="plan-head-text"><strong>${esc(plan.title)}</strong>${plan.objective ? `<small>${esc(plan.objective)}</small>` : ""}</div>
+          <b>${progress}%</b>
+          <details class="plan-menu"><summary aria-label="${esc(uiText("计划操作", "Plan actions"))}">⋯</summary><div><button class="text-btn danger-text-btn" type="button" data-action="delete-plan" data-id="${esc(plan.id)}">${uiText("删除计划", "Delete plan")}</button></div></details>
+        </div>
+        <small class="plan-meta">${esc(meta)}</small>
+        <div class="progress-track plan-progress" role="progressbar" aria-label="${esc(plan.title)}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><span style="width:${progress}%"></span></div>
+        <div class="plan-tasks">${tasks.length ? tasks.map(planTaskRowMarkup).join("") : `<p class="plan-empty">${uiText("这个计划还没有任务。", "No tasks in this plan yet.")}</p>`}</div>
+      </div>`;
+    }).join("");
+    return `<section class="project-plans">
+      <div class="project-plans-head">
+        <div><strong>${uiText("计划", "Plans")}</strong><small>${plans.length ? `${plans.length} 个计划 · 进度按任务完成自动计算` : uiText("按阶段拆分这个项目，任务挂在计划下面", "Split this project into stages; tasks belong to a plan")}</small></div>
+        <button class="text-btn" type="button" data-action="add-plan" data-id="${esc(project.id)}">＋ ${uiText("新计划", "New plan")}</button>
+      </div>
+      ${draft}
+      ${blocks || `<p class="plan-empty">${uiText("还没有计划。点「新计划」，或用 AI 拆解一次生成。", "No plans yet. Add one or use AI decomposition.")}</p>`}
+    </section>`;
+  }
+
   function projectReadingMarkup(project, recordDate, dayRecord, logs) {
     const status = `<select class="select project-reading-status" data-project-status="${esc(project.id)}" aria-label="${esc(project.title)}${uiText("的状态", " status")}">${PROJECT_STATUSES.map(([value, label]) => `<option value="${esc(value)}" ${value === project.status ? "selected" : ""}>${esc(uiText(value, label))}</option>`).join("")}</select>`;
     const goal = state.goals.find((item) => item.id === project.goalId);
@@ -3618,9 +3745,10 @@
     return `<article class="card project-card project-reading-card" id="project-card-${esc(project.id)}" data-project-row="${esc(project.id)}">
       <div class="project-reading-meta">${projectDragHandleMarkup(project.id)}${projectIconPickerMarkup(project)}<span class="tag neutral">${esc(project.area || "其他")}</span>${status}<details class="project-actions-menu"><summary aria-label="${esc(uiText("项目操作", "Project actions"))}">⋯</summary><div><button class="text-btn" type="button" data-action="move-project-up" data-id="${esc(project.id)}" ${position <= 0 ? "disabled" : ""}>↑ ${uiText("上移", "Move up")}</button><button class="text-btn" type="button" data-action="move-project-down" data-id="${esc(project.id)}" ${position >= visible.length - 1 ? "disabled" : ""}>↓ ${uiText("下移", "Move down")}</button><button class="text-btn danger-text-btn" type="button" data-action="delete-project" data-id="${esc(project.id)}">${uiText("删除项目", "Delete project")}</button></div></details></div>
       <h3 class="project-reading-title">${esc(project.title)}</h3>
-      <div class="project-reading-progress"><span>${uiText("当前进度", "Progress")}</span><strong>${Number(project.progress) || 0}%</strong><div class="progress-track" role="progressbar" aria-label="${esc(project.title)}" aria-valuenow="${Number(project.progress) || 0}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Number(project.progress) || 0}%"></span></div></div>
+      <div class="project-reading-progress"><span>${uiText("当前进度", "Progress")}</span><strong>${projectProgress(project)}%</strong><div class="progress-track" role="progressbar" aria-label="${esc(project.title)}" aria-valuenow="${projectProgress(project)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${projectProgress(project)}%"></span></div></div>
       ${goal ? `<p class="project-reading-goal">${uiText("年度目标", "Annual goal")} · ${esc(goal.title)}</p>` : ""}
       <div class="project-reading-description"><small>${uiText("项目描述", "Description")}</small><p>${esc(project.description || uiText("尚未填写项目描述", "No description yet"))}</p></div>
+      ${projectPlansMarkup(project)}
       <div class="project-reading-next"><small>${uiText("下一步行动", "Next action")}</small><p>${esc(dayRecord.next || uiText("为这个日期留下一步行动", "Add a next action for this date"))}</p></div>
       <div class="project-reading-footer"><div class="project-review-bottom"><button class="mini-btn project-date-nav" type="button" data-action="project-prev-record" data-id="${esc(project.id)}" aria-label="${uiText("上一个记录日", "Previous record")}" ${hasPrevious ? "" : "disabled"}>‹</button><label class="field project-review-field"><span class="sr-only">${uiText("回顾日期", "Record date")}</span><input class="input project-review-input" type="date" data-project-review="${esc(project.id)}" value="${esc(recordDate)}" aria-label="${uiText("回顾日期", "Record date")}" /></label><button class="mini-btn project-date-nav" type="button" data-action="project-next-record" data-id="${esc(project.id)}" aria-label="${uiText("下一个记录日", "Next record")}" ${hasNext ? "" : "disabled"}>›</button></div><button class="edit-btn" type="button" data-action="edit-project" data-id="${esc(project.id)}">${uiText("编辑", "Edit")}</button></div>
       <details class="history"><summary>${uiText("历史记录", "History")} · ${logs.length}</summary><div class="history-scroll">${logs.length ? logs.map((log) => `<div class="history-item" data-project-log="${esc(log.id)}"><time>${esc(log.date || "")}</time><span>${esc(log.text || "")}</span></div>`).join("") : `<p class="muted">${uiText("还没有推进记录。", "No updates yet.")}</p>`}</div></details>
@@ -3646,8 +3774,8 @@
     if (overview) {
       overview.innerHTML = activeProjects.length ? activeProjects.map((project) => `
         <div class="project-overview-row">
-            <div class="project-overview-meta"><button class="project-overview-name" type="button" data-action="jump-project" data-id="${esc(project.id)}">${esc(project.title)}</button><span>${esc(uiText(project.status, PROJECT_STATUSES.find(([status]) => status === project.status)?.[1] || project.status))} · ${Number(project.progress) || 0}%</span></div>
-          <div class="progress-track" role="progressbar" aria-label="${esc(project.title)}进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Number(project.progress) || 0}"><span style="width:${Number(project.progress) || 0}%"></span></div>
+            <div class="project-overview-meta"><button class="project-overview-name" type="button" data-action="jump-project" data-id="${esc(project.id)}">${esc(project.title)}</button><span>${esc(uiText(project.status, PROJECT_STATUSES.find(([status]) => status === project.status)?.[1] || project.status))} · ${projectProgress(project)}%</span></div>
+          <div class="progress-track" role="progressbar" aria-label="${esc(project.title)}进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${projectProgress(project)}"><span style="width:${projectProgress(project)}%"></span></div>
         </div>
       `).join("") : '<div class="empty-state">还没有正在推进的项目。</div>';
     }
@@ -3669,7 +3797,7 @@
             </div>
             </div><textarea class="project-title-input" data-project-title="${project.id}" maxlength="120" rows="2" aria-label="项目标题">${esc(project.title)}</textarea></div>
           </div>
-          <div class="project-progress"><label><span>当前进度</span><b>${Number(project.progress) || 0}%</b></label><input type="range" min="0" max="100" value="${Number(project.progress) || 0}" data-project-progress="${project.id}" aria-label="${esc(project.title)}的进度" /></div>
+          <div class="project-progress"><label><span>当前进度${plansForProject(project).length ? " <small class=\"field-hint\">由计划任务自动计算</small>" : ""}</span><b>${projectProgress(project)}%</b></label><input type="range" min="0" max="100" value="${projectProgress(project)}" data-project-progress="${project.id}" ${plansForProject(project).length ? "disabled" : ""} aria-label="${esc(project.title)}的进度" /></div>
           <div class="form-grid project-fields project-meta-fields">
             <div class="field"><label for="project-area-${esc(project.id)}">所属领域</label><div class="project-area-control"><select class="select" id="project-area-${esc(project.id)}" data-project-area="${esc(project.id)}">${editableAreas.map((area) => `<option value="${esc(area)}" ${area === (String(project.area || "其他").trim() || "其他") ? "selected" : ""}>${esc(area)}</option>`).join("")}</select><button class="text-btn" type="button" data-action="add-project-area" data-id="${esc(project.id)}">新增领域</button></div></div>
             <label class="field"><span>年度目标</span><select class="select" data-project-goal="${project.id}"><option value="">未关联年度目标</option>${state.goals.map((goal) => `<option value="${esc(goal.id)}" ${goal.id === project.goalId ? "selected" : ""}>${esc(goal.title)}</option>`).join("")}</select></label>
@@ -3695,199 +3823,6 @@
         </article>
       `;
     }).join("") : (projectStatusFilter !== "all" || projectAreaFilter !== "all") ? '<div class="empty-state">没有找到匹配的未完成项目。</div>' : '<div class="empty-state">目前没有正在推进的项目，已完成项目已归档到日历看板。</div>';
-  }
-
-  function chartSummary(data) {
-    if (!data.length) return uiText("还没有体重记录。", "No weight records yet.");
-    if (data.length === 1) return currentLanguage === "en" ? `Current record: ${data[0].weight} kg.` : `当前记录为 ${data[0].weight} kg。`;
-    const first = Number(data[0].weight);
-    const last = Number(data[data.length - 1].weight);
-    const change = Math.round((last - first) * 10) / 10;
-    return currentLanguage === "en"
-      ? `Last ${data.length} records: ${first} kg to ${last} kg, a change of ${change > 0 ? "+" : ""}${change} kg.`
-      : `最近 ${data.length} 次记录从 ${first} kg 到 ${last} kg，变化 ${change > 0 ? "+" : ""}${change} kg。`;
-  }
-
-  function renderWeightChart(targetId, limit = 15) {
-    const target = document.getElementById(targetId);
-    if (!target) return;
-    const data = [...state.weightHistory]
-      .filter((entry) => entry && entry.date && Number.isFinite(Number(entry.weight)))
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(-limit);
-    if (!data.length) {
-      target.innerHTML = `<div class="empty-state" style="margin-bottom:16px">${uiText("还没有体重记录，记录后会在这里形成折线。", "No weight records yet. Log one to start the trend.")}</div>`;
-      return;
-    }
-    const width = 640;
-    const height = 220;
-    const left = 38;
-    const right = 18;
-    const top = 24;
-    const bottom = 38;
-    const values = data.map((entry) => Number(entry.weight));
-    let min = Math.min(...values);
-    let max = Math.max(...values);
-    if (min === max) { min -= 1; max += 1; }
-    const padding = Math.max(0.5, (max - min) * 0.15);
-    min -= padding;
-    max += padding;
-    const x = (index) => data.length === 1 ? width / 2 : left + (index / (data.length - 1)) * (width - left - right);
-    const y = (value) => top + ((max - value) / (max - min)) * (height - top - bottom);
-    const points = data.map((entry, index) => `${x(index)},${y(Number(entry.weight))}`).join(" ");
-    const gridLines = [0, 1, 2, 3].map((index) => {
-      const yy = top + (index / 3) * (height - top - bottom);
-      return `<line class="chart-grid" x1="${left}" y1="${yy}" x2="${width - right}" y2="${yy}"/>`;
-    }).join("");
-    const labelStep = Math.max(1, Math.ceil((data.length - 1) / 4));
-    const pointNodes = data.map((entry, index) => {
-      const anchor = index === 0 ? "start" : index === data.length - 1 ? "end" : "middle";
-      const labelX = index === 0 ? x(index) + 5 : index === data.length - 1 ? x(index) - 5 : x(index);
-      const labelY = Math.max(16, y(Number(entry.weight)) - 16);
-      return `
-      <g class="chart-record-point" tabindex="0" aria-label="${esc(entry.date)}, ${entry.weight} kg">
-        <circle class="chart-point" cx="${x(index)}" cy="${y(Number(entry.weight))}" r="5"></circle>
-        <text class="chart-hover-label" x="${labelX}" y="${labelY}" text-anchor="${anchor}" aria-hidden="true">${esc(`${entry.date.slice(5)} · ${entry.weight} kg`)}</text>
-        ${index % labelStep === 0 || index === data.length - 1 ? `<text class="chart-label" x="${x(index)}" y="${height - 12}" text-anchor="middle">${esc(entry.date.slice(5))}</text>` : ""}
-      </g>
-    `;
-    }).join("");
-    const latest = data[data.length - 1];
-    const previous = data[data.length - 2];
-    const difference = previous ? Math.round((Number(latest.weight) - Number(previous.weight)) * 10) / 10 : null;
-    const differenceLabel = difference == null ? uiText("第一条记录", "First record") : uiText(`较上次 ${difference > 0 ? "+" : ""}${difference.toFixed(1)} kg`, `${difference > 0 ? "+" : ""}${difference.toFixed(1)} kg since previous record`);
-    target.innerHTML = `
-      <div class="trend-insight"><div><small>${uiText("最近一次体重", "Latest weight")}</small><strong>${esc(latest.weight)} <span>kg</span></strong></div><div><span>${esc(differenceLabel)}</span><time datetime="${esc(latest.date)}">${esc(latest.date)}</time></div></div>
-      <svg class="line-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${uiText("体重折线图。", "Weight trend chart. ")}${esc(chartSummary(data))}">
-        ${gridLines}
-        ${data.length > 1 ? `<polyline class="chart-line" points="${points}"/>` : ""}
-        ${pointNodes}
-      </svg>
-      <p class="chart-summary">${esc(chartSummary(data))}</p>
-      <details><summary class="text-btn">${uiText("查看数据表", "View data table")}</summary><div class="data-table-scroll"><table class="data-table"><thead><tr><th>${uiText("日期", "Date")}</th><th>${uiText("体重", "Weight")}</th><th><span class="sr-only">${uiText("操作", "Actions")}</span></th></tr></thead><tbody>${data.map((entry) => `<tr><td>${esc(entry.date)}</td><td>${entry.weight} kg</td><td class="data-table-action"><button class="mini-btn danger" data-action="delete-weight" data-weight-date="${esc(entry.date)}" aria-label="${uiText("删除体重记录", "Delete weight record")} ${esc(entry.date)}">×</button></td></tr>`).join("")}</tbody></table></div></details>
-    `;
-  }
-
-  function healthTrendDayKeys(limit = 365) {
-    return Array.from({ length: limit }, (_, index) => addDays(todayKey(), -(limit - 1 - index)));
-  }
-
-  function renderMoodTrend() {
-    const keys = healthTrendDayKeys();
-    const moodClass = { "很好": "mood-great", "平稳": "mood-steady", "一般": "mood-okay", "低落": "mood-low" };
-    const cells = keys.map((key) => {
-      const mood = ensureDay(key).mood || "";
-      const label = `${dayText(key)} · ${mood ? uiText(mood, { "很好": "Great", "平稳": "Steady", "一般": "Okay", "低落": "Low" }[mood] || mood) : uiText("无记录", "No record")}`;
-      return `<span class="trend-cell mood-cell ${moodClass[mood] || ""}" title="${esc(label)}" aria-label="${esc(label)}"></span>`;
-    }).join("");
-    return `<div class="trend-grid mood-trend-grid" role="img" aria-label="${esc(uiText("过去365天情绪记录", "Mood records from the past 365 days"))}">${cells}</div>
-      <div class="trend-range"><span>${esc(dayText(keys[0]))}</span><span>${esc(dayText(keys[keys.length - 1]))}</span></div>
-      <div class="trend-legend"><span class="trend-legend-item"><i class="trend-legend-dot mood-great"></i>${uiText("很好", "Great")}</span><span class="trend-legend-item"><i class="trend-legend-dot mood-steady"></i>${uiText("平稳", "Steady")}</span><span class="trend-legend-item"><i class="trend-legend-dot mood-okay"></i>${uiText("一般", "Okay")}</span><span class="trend-legend-item"><i class="trend-legend-dot mood-low"></i>${uiText("低落", "Low")}</span></div>`;
-  }
-
-  function renderWaterTrend() {
-    const keys = healthTrendDayKeys();
-    const cells = keys.map((key) => {
-      const water = Number(ensureDay(key).water) || 0;
-      const level = Math.max(0, Math.min(8, Math.round(water)));
-      const bucket = level ? Math.ceil(level / 2) : 0;
-      const label = `${dayText(key)} · ${level ? `${level} ${uiText("杯", "cups")}` : uiText("无记录", "No record")}`;
-      return `<span class="trend-cell water-cell ${bucket ? `water-level-${bucket}` : ""}" title="${esc(label)}" aria-label="${esc(label)}"></span>`;
-    }).join("");
-    return `<div class="trend-grid water-trend-grid" role="img" aria-label="${esc(uiText("过去365天饮水记录", "Hydration records from the past 365 days"))}">${cells}</div>
-      <div class="trend-range"><span>${esc(dayText(keys[0]))}</span><span>${esc(dayText(keys[keys.length - 1]))}</span></div>
-      <div class="trend-legend water-legend"><span class="trend-legend-item"><i class="trend-legend-dot water-level-1"></i>1–2 ${uiText("杯", "cups")}</span><span class="trend-legend-item"><i class="trend-legend-dot water-level-2"></i>3–4 ${uiText("杯", "cups")}</span><span class="trend-legend-item"><i class="trend-legend-dot water-level-3"></i>5–6 ${uiText("杯", "cups")}</span><span class="trend-legend-item"><i class="trend-legend-dot water-level-4"></i>7–8 ${uiText("杯", "cups")}</span></div>`;
-  }
-
-  function calorieRecordsForWindow(dayLimit) {
-    const firstKey = addDays(todayKey(), -(dayLimit - 1));
-    const lastKey = todayKey();
-    return Object.entries(state.days)
-      .filter(([key, day]) => isDateKey(key) && key >= firstKey && key <= lastKey && Number(day?.calories) > 0)
-      .map(([date, day]) => ({ date, calories: Number(day.calories) }))
-      .sort((a, b) => a.date.localeCompare(b.date));
-  }
-
-  function calorieAverageMarkup(dayLimit) {
-    const records = calorieRecordsForWindow(dayLimit);
-    const average = records.length ? Math.round(records.reduce((sum, entry) => sum + entry.calories, 0) / records.length) : null;
-    const label = uiText(`${dayLimit}天日均`, `${dayLimit}-day average`);
-    const value = average == null ? uiText("无记录", "No record") : `${average} kcal`;
-    return `<div class="calorie-average-item"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
-  }
-
-  function renderCaloriesTrend() {
-    const allRecords = Object.entries(state.days)
-      .filter(([key, day]) => isDateKey(key) && Number(day?.calories) > 0)
-      .map(([date, day]) => ({ date, calories: Number(day.calories) }))
-      .sort((a, b) => a.date.localeCompare(b.date));
-    const data = allRecords.slice(-15);
-    const averageSummary = `<div class="calorie-average-grid">${[180, 90, 60, 30, 15].map(calorieAverageMarkup).join("")}</div>`;
-    const dataTable = allRecords.length ? `<details data-calorie-table${calorieTableExpanded ? " open" : ""}><summary class="text-btn">${uiText("查看数据表", "View data table")}</summary><div class="data-table-scroll"><table class="data-table"><thead><tr><th>${uiText("日期", "Date")}</th><th>${uiText("热量", "Calories")}</th><th><span class="sr-only">${uiText("操作", "Actions")}</span></th></tr></thead><tbody>${allRecords.slice().reverse().map((entry) => `<tr><td>${esc(entry.date)}</td><td>${entry.calories} kcal</td><td class="data-table-action"><button class="mini-btn danger" data-action="delete-calorie" data-calorie-date="${esc(entry.date)}" aria-label="${uiText("删除热量记录", "Delete calorie record")} ${esc(entry.date)}">×</button></td></tr>`).join("")}</tbody></table></div></details>` : "";
-    if (!data.length) return `<div class="empty-state">${uiText("记录热量后会在这里形成折线。", "Log calories to build this line.")}</div>${averageSummary}${dataTable}`;
-    const width = 640;
-    const height = 220;
-    const left = 38;
-    const right = 18;
-    const top = 24;
-    const bottom = 38;
-    const values = data.map((entry) => entry.calories);
-    let min = Math.min(...values);
-    let max = Math.max(...values);
-    if (min === max) { min -= 100; max += 100; }
-    const padding = Math.max(80, (max - min) * 0.15);
-    min -= padding;
-    max += padding;
-    const x = (index) => data.length === 1 ? width / 2 : left + (index / (data.length - 1)) * (width - left - right);
-    const y = (value) => top + ((max - value) / (max - min)) * (height - top - bottom);
-    const points = data.map((entry, index) => `${x(index)},${y(entry.calories)}`).join(" ");
-    const gridLines = [0, 1, 2, 3].map((index) => {
-      const yy = top + (index / 3) * (height - top - bottom);
-      return `<line class="chart-grid" x1="${left}" y1="${yy}" x2="${width - right}" y2="${yy}"/>`;
-    }).join("");
-    const labelStep = Math.max(1, Math.ceil((data.length - 1) / 5));
-    const pointNodes = data.map((entry, index) => {
-      const showLabel = index === 0 || index === data.length - 1 || index % labelStep === 0;
-      const anchor = index === 0 ? "start" : index === data.length - 1 ? "end" : "middle";
-      const labelX = index === 0 ? x(index) + 5 : index === data.length - 1 ? x(index) - 5 : x(index);
-      const labelY = Math.max(16, y(entry.calories) - 16);
-      return `<g class="chart-record-point" tabindex="0" aria-label="${esc(entry.date)}, ${entry.calories} kcal"><circle class="chart-point calorie-point" cx="${x(index)}" cy="${y(entry.calories)}" r="${data.length > 24 ? 3.5 : 5}"></circle><text class="chart-hover-label" x="${labelX}" y="${labelY}" text-anchor="${anchor}" aria-hidden="true">${esc(`${entry.date.slice(5)} · ${entry.calories} kcal`)}</text>${showLabel ? `<text class="chart-label" x="${x(index)}" y="${height - 12}" text-anchor="middle">${esc(entry.date.slice(5))}</text>` : ""}</g>`;
-    }).join("");
-    const summary = currentLanguage === "en" ? `Latest ${data.length} calorie records.` : `最近 ${data.length} 次热量记录。`;
-    return `<svg class="line-chart calorie-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(uiText("饮食热量折线图", "Calorie trend chart"))}">${gridLines}${data.length > 1 ? `<polyline class="chart-line calorie-line" points="${points}"/>` : ""}${pointNodes}</svg><p class="chart-summary">${esc(summary)}</p>${averageSummary}${dataTable}`;
-  }
-
-  function renderHealthTrendPanel() {
-    const target = document.getElementById("healthTrendPanel");
-    if (!target) return;
-    const configs = {
-      weight: ["体重趋势", "按日期形成折线趋势"],
-      mood: ["情绪趋势", "过去365天的情绪记录"],
-      water: ["饮水趋势", "过去365天的每日饮水量"],
-      calories: ["饮食热量", "按日期形成热量折线"]
-    };
-    const [title, subtitle] = configs[healthTrendPanel] || configs.weight;
-    document.getElementById("healthTrendTitle").textContent = uiText(title, { "体重趋势": "Weight trend", "情绪趋势": "Mood trend", "饮水趋势": "Hydration trend", "饮食热量": "Calorie trend" }[title]);
-    document.getElementById("healthTrendSubtitle").textContent = uiText(subtitle, { "按日期形成折线趋势": "Trend by date", "过去365天的情绪记录": "Mood records from the past 365 days", "过去365天的每日饮水量": "Daily hydration from the past 365 days", "按日期形成热量折线": "Calories by date" }[subtitle]);
-    if (healthTrendPanel === "weight") {
-      target.innerHTML = `<div class="line-chart-wrap" id="weightChart"></div><form class="form-row" id="weightForm"><label class="sr-only" for="weightInput">今日体重，单位千克</label><input class="input" id="weightInput" type="number" step="0.1" min="0" inputmode="decimal" placeholder="今日体重（kg）" required /><button class="btn green" type="submit">记录</button></form>`;
-      renderWeightChart("weightChart");
-      return;
-    }
-    target.innerHTML = healthTrendPanel === "mood" ? renderMoodTrend() : healthTrendPanel === "water" ? renderWaterTrend() : renderCaloriesTrend();
-  }
-
-  function renderHealth() {
-    const day = ensureDay(todayKey());
-    document.getElementById("healthDateLabel").textContent = dayText(todayKey());
-    document.getElementById("moodInput").value = day.mood;
-    document.getElementById("energyInput").value = day.energy;
-    document.getElementById("calorieInput").value = day.calories;
-    document.getElementById("foodInput").value = day.food;
-    const water = Math.max(0, Math.min(8, Number(day.water) || 0));
-    document.getElementById("waterLabel").textContent = `${water} / 8 杯`;
-    document.getElementById("waterMeter").innerHTML = Array.from({ length: 8 }, (_, index) => `<span class="water-cup ${index < water ? "full" : ""}" aria-hidden="true"><svg viewBox="0 0 28 34"><path d="M14 1C12 6 3 15 3 22a11 11 0 0 0 22 0C25 15 16 6 14 1Z"/></svg></span>`).join("");
-    renderHealthTrendPanel();
   }
 
   function planFor(key, data = state) {
@@ -4271,7 +4206,7 @@
   }
 
   function updateCalendarPanelPreviews(panel = "") {
-    const ids = { workout: "calendarWorkoutPanel", work: "calendarWorkPanel", projects: "calendarProjectLogPanel" };
+    const ids = { workout: "calendarWorkoutPanel", projects: "calendarProjectLogPanel" };
     Object.entries(ids).forEach(([key, id]) => {
       if (panel && panel !== key) return;
       const card = document.getElementById(id);
@@ -4296,102 +4231,17 @@
 
   function renderDayDashboard(panel = "") {
     const workoutDate = calendarPanelDates.workout;
-    const workDate = calendarPanelDates.work;
     const projectDate = calendarPanelDates.projects;
-    const inspirationDate = calendarPanelDates.inspiration;
-    const day = ensureDay(selectedDate);
-    const healthEditing = editingCalendarHealthDate === selectedDate && calendarHealthDraft;
-    const stats = completionFor(workDate);
-    const weight = weightOn(selectedDate);
     const logs = projectLogsOn(projectDate);
-    const unrecorded = uiText("未记录", "Not recorded");
-    const cupUnit = uiText("杯", "cups");
-    const itemUnit = uiText("项", "items");
-    const moodOptions = [
-      ["", unrecorded],
-      ["很好", uiText("很好", "Great")],
-      ["平稳", uiText("平稳", "Steady")],
-      ["一般", uiText("一般", "Okay")],
-      ["低落", uiText("低落", "Low")]
-    ];
-    const energyOptions = [
-      ["", unrecorded],
-      ["充足", uiText("充足", "Energized")],
-      ["正常", uiText("正常", "Normal")],
-      ["偏低", uiText("偏低", "Low")],
-      ["疲惫", uiText("疲惫", "Tired")]
-    ];
-    const healthSelect = (field, label, options, value) => `
-      <select class="summary-control" data-calendar-health-draft="${field}" aria-label="${esc(label)}">
-        ${options.map(([optionValue, optionLabel]) => `<option value="${esc(optionValue)}" ${optionValue === value ? "selected" : ""}>${esc(optionLabel)}</option>`).join("")}
-      </select>
-    `;
-    const waterValue = Math.max(0, Math.min(8, Number(day.water) || 0));
-    const weightValue = weight ? String(weight.weight) : "";
-    const caloriesValue = String(day.calories ?? "");
-    const moodLabel = (value) => moodOptions.find(([optionValue]) => optionValue === value)?.[1] || value || unrecorded;
-    const energyLabel = (value) => energyOptions.find(([optionValue]) => optionValue === value)?.[1] || value || unrecorded;
     if (!panel || panel === "workout") document.getElementById("calendarWorkoutPanel").innerHTML = `
       <div class="card-head"><div><h3>${uiText("运动安排", "Workout plan")}</h3><small>${esc(dayText(workoutDate))} · ${esc(localizedPlanTitle(planFor(workoutDate).title))}</small></div>${calendarDayNavMarkup("workout")}</div>
       <div class="calendar-panel-content">${workoutMarkup(workoutDate, "calendar")}</div>
       <button class="text-btn calendar-panel-toggle" type="button" data-action="toggle-calendar-panel" data-calendar-panel="workout">${uiText("展开查看", "Show all")}</button>
     `;
-    if (!panel || panel === "work") document.getElementById("calendarWorkPanel").innerHTML = `
-      <div class="card-head"><div><h3>${uiText("待办事项", "Tasks")}</h3><small>${esc(dayText(workDate))}</small></div><div class="day-panel-head-actions"><span class="tag neutral">${stats.done} / ${stats.total}</span>${calendarDayNavMarkup("work")}</div></div>
-      <div class="calendar-panel-content">
-        <div class="todo-list">${taskRows(workDate, "calendar")}</div>
-      </div>
-        <form class="form-row" id="calendarTaskForm" data-task-date="${workDate}" style="margin-top:10px"><label class="sr-only" for="calendarTaskInput">添加当天待办</label><input class="input" id="calendarTaskInput" maxlength="120" placeholder="添加当天待办" required /><button class="btn green" type="submit">添加</button></form>
-      <button class="text-btn calendar-panel-toggle" type="button" data-action="toggle-calendar-panel" data-calendar-panel="work">${uiText("展开查看", "Show all")}</button>
-    `;
-
-    if (!panel) document.getElementById("calendarHealthPanel").innerHTML = `
-      ${healthEditing ? `
-        <section class="day-section health-summary-section">
-          <div class="day-summary calendar-health-summary">
-            <div class="summary-item editable-summary-item"><small>${uiText("心情", "Mood")}</small>${healthSelect("mood", uiText("编辑心情", "Edit mood"), moodOptions, calendarHealthDraft.mood)}</div>
-            <div class="summary-item editable-summary-item"><small>${uiText("精力", "Energy")}</small>${healthSelect("energy", uiText("编辑精力", "Edit energy"), energyOptions, calendarHealthDraft.energy)}</div>
-            <div class="summary-item editable-summary-item"><small>${uiText("饮水", "Hydration")}</small><div class="summary-control-row"><input class="summary-control summary-number" type="number" min="0" max="8" step="1" inputmode="numeric" data-calendar-health-draft="water" value="${esc(calendarHealthDraft.water)}" aria-label="${esc(uiText("编辑饮水杯数", "Edit hydration cups"))}" /><span>${cupUnit}</span></div></div>
-            <div class="summary-item editable-summary-item"><small>${uiText("体重", "Weight")}</small><div class="summary-control-row"><input class="summary-control summary-number" type="number" min="0" step="0.1" inputmode="decimal" data-calendar-health-draft="weight" value="${esc(calendarHealthDraft.weight)}" placeholder="${esc(unrecorded)}" aria-label="${esc(uiText("编辑体重", "Edit weight"))}" /><span>kg</span></div></div>
-            <div class="summary-item editable-summary-item"><small>${uiText("热量", "Calories")}</small><div class="summary-control-row"><input class="summary-control summary-number" type="number" min="0" step="1" inputmode="numeric" data-calendar-health-draft="calories" value="${esc(calendarHealthDraft.calories)}" placeholder="${esc(unrecorded)}" aria-label="${esc(uiText("编辑摄入热量", "Edit calorie intake"))}" /><span>kcal</span></div></div>
-          </div>
-        </section>
-        <section class="day-section">
-          <div class="form-grid health-notes-grid">
-            <label class="field wide"><span>${uiText("饮食简记", "Food notes")}</span><textarea class="textarea" data-calendar-health-draft="food" placeholder="${uiText("记录主要食物和大致份量", "Record main foods and approximate portions")}">${esc(calendarHealthDraft.food)}</textarea></label>
-            <label class="field wide"><span>${uiText("当天复盘", "Daily review")}</span><textarea class="textarea" data-calendar-health-draft="notes" placeholder="${uiText("记录推进情况和明天需要继续的事项", "Record progress and what should continue tomorrow")}">${esc(calendarHealthDraft.notes)}</textarea></label>
-          </div>
-          <div class="calendar-health-edit-actions"><button class="btn green" type="button" data-action="save-calendar-health">${uiText("保存记录", "Save records")}</button><button class="btn secondary" type="button" data-action="cancel-calendar-health-edit">${uiText("取消", "Cancel")}</button></div>
-        </section>
-      ` : `
-        <div class="calendar-health-readonly-layout">
-        <section class="day-section health-summary-section">
-          <div class="day-summary calendar-health-summary calendar-health-readonly-summary">
-            <div class="summary-item"><small>${uiText("心情", "Mood")}</small><strong>${esc(moodLabel(day.mood))}</strong></div>
-            <div class="summary-item"><small>${uiText("精力", "Energy")}</small><strong>${esc(energyLabel(day.energy))}</strong></div>
-            <div class="summary-item"><small>${uiText("饮水", "Hydration")}</small><strong>${waterValue} ${esc(cupUnit)}</strong></div>
-            <div class="summary-item"><small>${uiText("体重", "Weight")}</small><strong>${weight ? `${esc(weightValue)} kg` : esc(unrecorded)}</strong></div>
-            <div class="summary-item"><small>${uiText("热量", "Calories")}</small><strong>${caloriesValue.trim() ? `${esc(caloriesValue)} kcal` : esc(unrecorded)}</strong></div>
-          </div>
-        </section>
-        <section class="day-section calendar-health-readonly-notes">
-          <div class="health-readonly-note ${day.food.trim() ? "has-record" : ""}"><small>${uiText("饮食简记", "Food notes")}</small><p title="${esc(day.food || "")}">${day.food.trim() ? esc(day.food) : esc(unrecorded)}</p></div>
-          <div class="health-readonly-note ${day.notes.trim() ? "has-record" : ""}"><small>${uiText("当天复盘", "Daily review")}</small><p title="${esc(day.notes || "")}">${day.notes.trim() ? esc(day.notes) : esc(unrecorded)}</p></div>
-        </section>
-        </div>
-      `}
-    `;
-
     if (!panel || panel === "projects") document.getElementById("calendarProjectLogPanel").innerHTML = `
       <div class="card-head"><div><h3>${uiText("项目推进记录", "Project updates")}</h3><small>${esc(dayText(projectDate))} · ${uiText("当天的项目更新", "Project updates for this day")}</small></div><div class="day-panel-head-actions"><span class="tag neutral">${logs.length} ${currentLanguage === "en" ? "updates" : "条"}</span>${calendarDayNavMarkup("projects")}</div></div>
       <div class="calendar-panel-content">${logs.length ? `<div class="calendar-project-log-list">${logs.map((log) => `<div class="history-item"><time>${esc(log.project)}</time><span>${esc(log.text)}</span><span></span></div>`).join("")}</div>` : '<div class="empty-state">当天没有项目推进记录。</div>'}</div>
       <button class="text-btn calendar-panel-toggle" type="button" data-action="toggle-calendar-panel" data-calendar-panel="projects">${uiText("展开查看", "Show all")}</button>
-    `;
-
-    if (!panel || panel === "inspiration") document.getElementById("calendarInspirationPanel").innerHTML = `
-      <div class="card-head"><div><h3>${uiText("今日灵感", "Today's inspiration")}</h3><small>${esc(dayText(inspirationDate))} · ${uiText("与日常提醒同步", "Synced with daily reminders")}</small></div>${calendarDayNavMarkup("inspiration")}</div>
-      <textarea class="textarea inspiration-textarea" data-inspiration-input="calendar" data-inspiration-date="${inspirationDate}" placeholder="${esc(uiText("记录今天捕捉到的灵感、片段或想继续观察的方向", "Capture an idea, fragment, or direction to keep exploring today"))}">${esc(localizedInspiration(ensureDay(inspirationDate)))}</textarea>
-      <button class="btn secondary" data-action="save-inspiration" data-inspiration-source="calendar" style="margin-top:10px">${uiText("保存今日灵感", "Save today's inspiration")}</button>
     `;
 
     updateCalendarPanelPreviews(panel);
@@ -4425,12 +4275,10 @@
     const inMonth = (date) => isDateKey(date) && date.slice(0, 7) === month;
     const tasks = [];
     const workouts = [];
-    const health = [];
     const reviews = [];
     const routines = new Map();
     const names = new Map((data.routineItems || []).map((item) => [item.id, item.title]));
-    const weights = new Map((data.weightHistory || []).filter((item) => inMonth(item.date) && Number(item.weight) > 0).map((item) => [item.date, item.weight]));
-    const dates = [...new Set([...Object.keys(data.days || {}), ...weights.keys()])].filter(inMonth).sort();
+    const dates = Object.keys(data.days || {}).filter(inMonth).sort();
     let inspirationCount = 0;
     dates.forEach((date) => {
       const day = data.days?.[date] || {};
@@ -4443,9 +4291,6 @@
       });
       if (String(day.inspiration || day.inspirationEn || "").trim()) inspirationCount += 1;
       if (String(day.notes || "").trim()) reviews.push({ date, text: day.notes });
-      if (Number(day.water) > 0 || weights.has(date) || [day.mood, day.energy, day.food, day.calories].some((value) => String(value ?? "").trim())) {
-        health.push({ ...day, date, weight: weights.get(date) });
-      }
     });
     (data.milestones || []).filter((item) => item.done && inMonth(item.completedAt)).forEach((item) => {
       tasks.push({ date: item.completedAt, text: item.title, source: "long-term" });
@@ -4456,7 +4301,7 @@
       title: project.title,
       updates: (project.logs || []).filter((log) => inMonth(log.date) && String(log.text || "").trim()).slice().sort((a, b) => a.date.localeCompare(b.date))
     })).filter((project) => project.updates.length);
-    return { tasks, routines: [...routines.values()], workouts, health, reviews, projects, inspirationCount };
+    return { tasks, routines: [...routines.values()], workouts, reviews, projects, inspirationCount };
   }
 
   function renderMonthlyActivity() {
@@ -4472,7 +4317,6 @@
       report.workouts.length ? uiText(`完成 ${report.workouts.length} 天运动`, `${report.workouts.length} workout days`) : "",
       report.projects.length ? uiText(`推进 ${report.projects.length} 个项目`, `${report.projects.length} projects advanced`) : "",
       routineCount ? uiText(`完成 ${routineCount} 次日常安排`, `${routineCount} routines kept`) : "",
-      report.health.length ? uiText(`留下 ${report.health.length} 天健康记录`, `${report.health.length} days with health records`) : "",
       report.reviews.length ? uiText(`写下 ${report.reviews.length} 篇复盘`, `${report.reviews.length} daily reviews`) : "",
       report.inspirationCount ? uiText(`捕捉 ${report.inspirationCount} 天灵感`, `${report.inspirationCount} days with inspiration`) : ""
     ].filter(Boolean);
@@ -4483,14 +4327,6 @@
     const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
     const row = (date, text, source = "") => `<li><time datetime="${esc(date)}">${shortDate(date)}</time><span>${source === "long-term" ? `<small class="monthly-task-source">${uiText("长期待办", "Long-term")}</small>` : ""}${esc(text)}</span></li>`;
     const group = (title, content) => `<section class="monthly-detail-group"><h4>${title}</h4><div class="monthly-detail-body">${content || empty}</div></section>`;
-    const healthText = (day) => [
-      Number(day.water) > 0 ? uiText(`饮水 ${day.water} 杯`, `Water ${day.water} cups`) : "",
-      day.weight != null ? `${uiText("体重", "Weight")} ${day.weight} kg` : "",
-      String(day.calories ?? "").trim() ? `${day.calories} kcal` : "",
-      day.mood ? `${uiText("心情", "Mood")} ${uiText(day.mood, TRANSLATIONS[day.mood] || day.mood)}` : "",
-      day.energy ? `${uiText("精力", "Energy")} ${uiText(day.energy, TRANSLATIONS[day.energy] || day.energy)}` : "",
-      day.food ? `${uiText("饮食", "Food")}: ${day.food}` : ""
-    ].filter(Boolean).join(" · ");
     target.innerHTML = `
       <div class="card-head monthly-activity-head"><div><h3>${title}</h3><small>${uiText("把完成的小事，串成一个月的进展。", "See how your everyday actions add up.")}</small></div><div class="monthly-navigation"><button class="date-nav-btn" type="button" data-action="monthly-prev" aria-label="${uiText("上个月", "Previous month")}">‹</button><label><span class="sr-only">${uiText("统计月份", "Report month")}</span><input class="input" type="month" id="monthlyActivityMonth" value="${monthlyActivityMonth}" /></label><button class="date-nav-btn" type="button" data-action="monthly-next" aria-label="${uiText("下个月", "Next month")}">›</button></div></div>
       <p class="monthly-narrative">${esc(narrative)}</p>
@@ -4499,7 +4335,6 @@
         ${footprintMetricMarkup(uiText("日常安排", "Daily routines"), routineCount, uiText("次日常练习", "routine completions"))}
         ${footprintMetricMarkup(uiText("完成运动", "Workout days"), report.workouts.length, uiText("天运动记录", "completed workout days"))}
         ${footprintMetricMarkup(uiText("推进项目", "Projects advanced"), report.projects.length, uiText(`个项目 · ${updateCount} 条推进`, `projects · ${updateCount} updates`))}
-        ${footprintMetricMarkup(uiText("健康记录", "Health records"), report.health.length, uiText("天有健康记录", "days with health records"))}
       </div>
       <div class="monthly-footer"><span>${uiText(`另有 ${report.inspirationCount} 天留下了灵感`, `Inspiration captured on ${report.inspirationCount} days`)}</span><button class="text-btn" type="button" data-action="toggle-monthly-details" aria-expanded="${monthlyActivityExpanded}" aria-controls="monthlyActivityDetails">${monthlyActivityExpanded ? uiText("收起明细 ↑", "Hide details ↑") : uiText("展开本月明细 ↓", "Explore this month ↓")}</button></div>
       <div class="monthly-details" id="monthlyActivityDetails" ${monthlyActivityExpanded ? "" : "hidden"}>
@@ -4507,7 +4342,6 @@
         ${group(uiText("项目向前走了这些步", "Steps your projects took"), report.projects.length ? report.projects.map((project) => `<div class="monthly-project-record"><strong>${esc(project.title)}</strong><ul>${project.updates.map((log) => row(log.date, log.text)).join("")}</ul></div>`).join("") : "")}
         ${group(uiText("这些日子动了起来", "Days you worked out"), report.workouts.length ? `<ul>${report.workouts.map((date) => row(date, localizedPlanTitle(planFor(date).title))).join("")}</ul>` : "")}
         ${group(uiText("坚持了哪些日常", "Routines you kept"), report.routines.length ? `<ul>${report.routines.map((item) => `<li class="monthly-routine-record"><strong>${esc(item.title || uiText("已移除的日常项目", "Removed routine"))}</strong><span>${item.dates.length} ${uiText("次", "times")} · ${item.dates.map(shortDate).join("、")}</span></li>`).join("")}</ul>` : "")}
-        ${group(uiText("照顾自己的记录", "How you cared for yourself"), report.health.length ? `<ul>${report.health.map((day) => row(day.date, healthText(day))).join("")}</ul>` : "")}
         ${group(uiText("当天复盘", "Daily reviews"), report.reviews.length ? `<ul>${report.reviews.map((review) => row(review.date, review.text)).join("")}</ul>` : "")}
       </div>`;
   }
@@ -4553,20 +4387,11 @@
       <div class="footprints-footer"><div class="footprints-hint">${uiText("滚动鼠标滚轮可在两种方格尺寸间切换；点击绿色格子查看当天灵感。", "Scroll to switch between two cell sizes; click a green cell to view that day's inspiration.")}</div><button class="text-btn" type="button" data-action="toggle-footprints-expand">${footprintsExpanded ? uiText("收起记录", "Collapse records") : uiText("展开记录", "Expand records")}</button></div>
     `;
 
-    const hydrationDays = Object.values(state.days).filter((day) => Number(day?.water) >= 6).length;
-    const weights = [...state.weightHistory].filter((entry) => isDateKey(entry.date) && Number.isFinite(Number(entry.weight))).sort((a, b) => a.date.localeCompare(b.date));
-    const firstWeight = weights[0]?.weight;
-    const latestWeight = weights[weights.length - 1]?.weight;
-    const totalWeightLoss = firstWeight == null || latestWeight == null ? null : Math.max(0, Math.round((Number(firstWeight) - Number(latestWeight)) * 10) / 10);
-    const goodMoodDays = Object.values(state.days).filter((day) => day?.mood === "很好").length;
     const workoutDays = Object.values(state.days).filter((day) => day?.fitness).length;
     const inspirationDays = Object.values(state.days).filter((day) => String(day?.inspiration || "").trim() || String(day?.inspirationEn || "").trim()).length;
     metricsTarget.innerHTML = `
       <div class="card-head"><div><h3>${uiText("正在变好的证据", "Signs of progress")}</h3><small>${uiText("从真实记录里看见已经发生的变化。", "Small positive signals from your real records.")}</small></div></div>
       <div class="footprint-metrics-grid">
-        ${footprintMetricMarkup(uiText("饮水达标日", "Hydration goal days"), `${hydrationDays}${uiText("天", " days")}`, uiText("按每天至少 6 杯统计", "At least 6 cups per day"))}
-        ${footprintMetricMarkup(uiText("总计减重", "Total weight loss"), totalWeightLoss == null ? uiText("继续记录中", "Keep recording") : `${totalWeightLoss.toFixed(1)} kg`, uiText("从最早到最新体重记录", "From earliest to latest weight record"))}
-        ${footprintMetricMarkup(uiText("心情很好的日子", "Good-mood days"), `${goodMoodDays}${uiText("天", " days")}`, uiText("已记录为“很好”的日期", "Days marked Great"))}
         ${footprintMetricMarkup(uiText("累计训练日", "Workout days"), `${workoutDays}${uiText("天", " days")}`, uiText("已完成的训练记录", "Completed workout records"))}
         ${footprintMetricMarkup(uiText("灵感记录", "Inspiration records"), `${inspirationDays}${uiText("条", " records")}`, uiText("已保存的灵感内容", "Saved inspiration entries"))}
       </div>
@@ -4584,7 +4409,6 @@
   function renderAll() {
     renderHome();
     renderProjects();
-    renderHealth();
     renderFitness();
     renderReminders();
     renderMilestones();
@@ -4622,6 +4446,26 @@
     if (internalHistoryDepth > 0) history.back();
   }
 
+  function closeMoreMenu() {
+    const sheet = document.getElementById("mobileMoreSheet");
+    const backdrop = document.getElementById("mobileMoreBackdrop");
+    const button = document.getElementById("mobileMoreButton");
+    if (sheet) sheet.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    if (button) button.setAttribute("aria-expanded", "false");
+  }
+
+  function toggleMoreMenu() {
+    const sheet = document.getElementById("mobileMoreSheet");
+    if (!sheet) return;
+    const open = sheet.hidden;
+    sheet.hidden = !open;
+    const backdrop = document.getElementById("mobileMoreBackdrop");
+    if (backdrop) backdrop.hidden = !open;
+    const button = document.getElementById("mobileMoreButton");
+    if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
   function switchPage(page, updateHash = true, restoreScroll = false) {
     const requested = page === "milestones" ? "reminders" : page;
     const valid = pageNames[requested] ? requested : "home";
@@ -4646,6 +4490,14 @@
         else link.removeAttribute("aria-current");
       }
     });
+    const moreButton = document.getElementById("mobileMoreButton");
+    if (moreButton) {
+      const inMore = mobileMorePageIds.includes(valid);
+      moreButton.classList.toggle("active", inMore);
+      if (inMore) moreButton.setAttribute("aria-current", "page");
+      else moreButton.removeAttribute("aria-current");
+    }
+    closeMoreMenu();
     if (updateHash && location.hash !== `#${valid}`) history.pushState(null, "", `#${valid}`);
     if (valid === "home") renderHome();
     if (valid === "calendar") renderCalendar();
@@ -4662,13 +4514,6 @@
   }
 
   function updateSelectedDate(key) {
-    if (key !== selectedDate && editingCalendarHealthDate === selectedDate) {
-      if (calendarHealthDraftDirty && !window.confirm(uiText("健康记录有未保存的修改，确定放弃并切换日期吗？", "Discard unsaved health changes and switch dates?"))) return false;
-      editingCalendarHealthDate = null;
-      calendarHealthDraft = null;
-      calendarHealthInitialDraft = null;
-      calendarHealthDraftDirty = false;
-    }
     selectedDate = key;
     resetCalendarPanelDates(key);
     const date = fromKey(key);
@@ -4678,98 +4523,6 @@
     renderReminders();
     renderProjects();
     renderCalendar();
-    return true;
-  }
-
-  function beginCalendarHealthEdit() {
-    const day = ensureDay(selectedDate);
-    const weight = weightOn(selectedDate);
-    editingCalendarHealthDate = selectedDate;
-    calendarHealthDraft = {
-      mood: day.mood || "",
-      energy: day.energy || "",
-      water: String(Math.max(0, Math.min(8, Number(day.water) || 0))),
-      weight: weight ? String(weight.weight) : "",
-      calories: String(day.calories ?? ""),
-      food: String(day.food || ""),
-      notes: String(day.notes || "")
-    };
-    calendarHealthInitialDraft = { ...calendarHealthDraft };
-    calendarHealthDraftDirty = false;
-    renderCalendar();
-    requestAnimationFrame(() => document.querySelector('[data-calendar-health-draft="mood"]')?.focus());
-  }
-
-  function syncCalendarHealthDraft(target) {
-    if (!target.matches?.("[data-calendar-health-draft]") || !calendarHealthDraft || editingCalendarHealthDate !== selectedDate) return false;
-    const field = target.dataset.calendarHealthDraft;
-    if (!(field in calendarHealthDraft)) return false;
-    calendarHealthDraft[field] = target.value;
-    calendarHealthDraftDirty = Object.keys(calendarHealthDraft).some((key) => calendarHealthDraft[key] !== calendarHealthInitialDraft?.[key]);
-    return true;
-  }
-
-  function cancelCalendarHealthEdit() {
-    editingCalendarHealthDate = null;
-    calendarHealthDraft = null;
-    calendarHealthInitialDraft = null;
-    calendarHealthDraftDirty = false;
-    renderCalendar();
-  }
-
-  function saveCalendarHealthDraft() {
-    if (!calendarHealthDraft || editingCalendarHealthDate !== selectedDate) return;
-    const draft = calendarHealthDraft;
-    const waterInput = draft.water.trim();
-    const weightInput = draft.weight.trim();
-    const caloriesInput = draft.calories.trim();
-    const waterNumber = waterInput === "" ? 0 : Number(waterInput);
-    const weightNumber = weightInput === "" ? null : Number(weightInput);
-    const caloriesNumber = caloriesInput === "" ? null : Number(caloriesInput);
-    if (!Number.isFinite(waterNumber) || waterNumber < 0 || waterNumber > 8) {
-      notify(uiText("饮水量需为 0–8 杯。", "Hydration must be between 0 and 8 cups."));
-      return;
-    }
-    if (weightNumber !== null && (!Number.isFinite(weightNumber) || weightNumber <= 0)) {
-      notify(uiText("请输入大于 0 的有效体重，或留空删除记录。", "Enter a weight above 0, or leave it blank to remove the record."));
-      return;
-    }
-    if (caloriesNumber !== null && (!Number.isFinite(caloriesNumber) || caloriesNumber < 0)) {
-      notify(uiText("热量需为 0 或正数，也可以留空。", "Calories must be zero or greater, or left blank."));
-      return;
-    }
-
-    const day = ensureDay(selectedDate);
-    day.mood = draft.mood;
-    day.energy = draft.energy;
-    day.water = Math.max(0, Math.min(8, Math.round(waterNumber)));
-    day.calories = caloriesNumber === null ? "" : String(Math.round(caloriesNumber));
-    day.food = draft.food;
-    day.notes = draft.notes;
-    if (weightNumber === null) {
-      state.weightHistory = state.weightHistory.filter((entry) => entry.date !== selectedDate);
-    } else {
-      setWeight(selectedDate, Math.round(weightNumber * 10) / 10);
-    }
-    editingCalendarHealthDate = null;
-    calendarHealthDraft = null;
-    calendarHealthInitialDraft = null;
-    calendarHealthDraftDirty = false;
-    save();
-    renderHealth();
-    renderHome();
-    renderReminders();
-    renderCalendar();
-    notify(uiText("当天健康记录已保存", "Daily health records saved."));
-  }
-
-  function setWeight(date, value) {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric) || numeric <= 0) return false;
-    const existing = state.weightHistory.find((entry) => entry.date === date);
-    if (existing) existing.weight = numeric;
-    else state.weightHistory.push({ date, weight: numeric });
-    state.weightHistory = state.weightHistory.sort((a, b) => a.date.localeCompare(b.date)).slice(-90);
     return true;
   }
 
@@ -4787,13 +4540,6 @@
     }
     if (event.target.id === "inspirationModal") {
       closeInspirationRecord();
-      return;
-    }
-    const calorieSummary = event.target.closest?.("#healthTrendPanel details[data-calorie-table] > summary");
-    if (calorieSummary) {
-      window.setTimeout(() => {
-        calorieTableExpanded = Boolean(calorieSummary.parentElement?.open);
-      }, 0);
       return;
     }
     const pageLink = event.target.closest("[data-page]");
@@ -4958,6 +4704,14 @@
       toggleSidebar();
       return;
     }
+    if (action === "toggle-more-menu") {
+      toggleMoreMenu();
+      return;
+    }
+    if (action === "close-more-menu") {
+      closeMoreMenu();
+      return;
+    }
     if (action === "open-project-history") {
       const item = completedItems().find((candidate) => candidate.id === actionButton.dataset.historyId && candidate.type === actionButton.dataset.historyType);
       if (item) openProjectHistory(item);
@@ -4986,18 +4740,6 @@
     }
     if (action === "open-inspiration") {
       openInspirationRecord(actionButton.dataset.inspirationDate);
-      return;
-    }
-    if (action === "edit-calendar-health") {
-      beginCalendarHealthEdit();
-      return;
-    }
-    if (action === "cancel-calendar-health-edit") {
-      cancelCalendarHealthEdit();
-      return;
-    }
-    if (action === "save-calendar-health") {
-      saveCalendarHealthDraft();
       return;
     }
     if (action === "delete-inspiration") {
@@ -5098,13 +4840,31 @@
     }
     if (action === "delete-goal") {
       const goal = state.goals.find((item) => item.id === id);
-      if (!goal || !window.confirm(`删除年度目标“${goal.title}”吗？`)) return;
+      if (!goal) return;
+      if (actionButton.dataset.quickDelete !== "1" && !window.confirm(`删除年度目标“${goal.title}”吗？`)) return;
       state.goals = state.goals.filter((item) => item.id !== id);
       state.projects.forEach((project) => {
         if (project.goalId === id) project.goalId = "";
       });
       save();
       renderHome();
+      notify(`已删除年度目标“${goal.title}”`);
+      return;
+    }
+    if (action === "open-project") {
+      const project = state.projects.find((item) => item.id === id);
+      if (!project) return;
+      projectStatusFilter = "all";
+      projectAreaFilter = "all";
+      renderProjects();
+      switchPage("work");
+      requestAnimationFrame(() => {
+        const card = document.getElementById(`project-card-${project.id}`);
+        if (!card) return;
+        card.scrollIntoView({ block: "center", behavior: "smooth" });
+        card.classList.add("project-flash");
+        setTimeout(() => card.classList.remove("project-flash"), 1600);
+      });
       return;
     }
     if (action === "toggle-priority-edit") {
@@ -5116,13 +4876,6 @@
       viewingHomeInspiration = !viewingHomeInspiration;
       editingPriorities = false;
       renderHome();
-      return;
-    }
-    if (action === "health-trend-prev" || action === "health-trend-next") {
-      const currentIndex = HEALTH_TREND_PANELS.indexOf(healthTrendPanel);
-      const direction = action === "health-trend-prev" ? -1 : 1;
-      healthTrendPanel = HEALTH_TREND_PANELS[(currentIndex + direction + HEALTH_TREND_PANELS.length) % HEALTH_TREND_PANELS.length];
-      renderHealthTrendPanel();
       return;
     }
     if (action === "home-prev-month") {
@@ -5366,14 +5119,56 @@
       return;
     }
     if (action === "delete-project") {
-      if (!confirm("删除这个项目及其历史记录吗？")) return;
+      if (!confirm("删除这个项目及其历史记录吗？关联的计划会一起删除，任务保留在当天待办里。")) return;
       state.projects = state.projects.filter((project) => project.id !== id);
+      const removedPlanIds = new Set(state.plans.filter((plan) => plan.projectId === id).map((plan) => plan.id));
+      state.plans = state.plans.filter((plan) => plan.projectId !== id);
+      Object.values(state.days).forEach((day) => {
+        (Array.isArray(day?.tasks) ? day.tasks : []).forEach((task) => {
+          if (task?.planId && removedPlanIds.has(task.planId)) {
+            task.planId = "";
+            task.projectId = "";
+          }
+        });
+      });
       editingProjectIds.delete(id);
       projectTextDrafts.delete(id);
+      if (planDraftProjectId === id) planDraftProjectId = "";
       save();
       renderProjects();
       renderHome();
       renderCalendar();
+      return;
+    }
+    if (action === "add-plan") {
+      planDraftProjectId = id;
+      renderProjects();
+      document.querySelector(`#project-card-${CSS.escape(id)} [data-plan-create] input[name="title"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (action === "cancel-plan") {
+      planDraftProjectId = "";
+      renderProjects();
+      return;
+    }
+    if (action === "delete-plan") {
+      const plan = state.plans.find((item) => item.id === id);
+      if (!plan || !confirm("删除这个计划吗？计划下的任务会保留在当天待办里。")) return;
+      state.plans = state.plans.filter((item) => item.id !== id);
+      Object.values(state.days).forEach((day) => {
+        (Array.isArray(day?.tasks) ? day.tasks : []).forEach((task) => {
+          if (task?.planId === id) {
+            task.planId = "";
+            task.projectId = "";
+          }
+        });
+      });
+      save();
+      renderProjects();
+      renderHome();
+      renderCalendar();
+      notify("已删除计划");
+      return;
     }
     if (action === "delete-project-log") {
       if (!confirm("删除这条推进记录吗？")) return;
@@ -5387,31 +5182,6 @@
         renderProjects();
         renderCalendar();
       }
-    }
-    if (action === "delete-weight") {
-      const date = actionButton.dataset.weightDate;
-      const entry = state.weightHistory.find((item) => item.date === date);
-      if (!entry || !confirm(`删除 ${date} 的体重记录吗？`)) return;
-      state.weightHistory = state.weightHistory.filter((item) => item.date !== date);
-      save();
-      renderHealth();
-      renderCalendar();
-      renderHome();
-      notify("已删除体重记录");
-      return;
-    }
-    if (action === "delete-calorie") {
-      const date = actionButton.dataset.calorieDate;
-      const day = state.days[date];
-      if (!day || Number(day.calories) <= 0 || !confirm(uiText(`删除 ${date} 的热量记录吗？`, `Delete the calorie record from ${date}?`))) return;
-      calorieTableExpanded = Boolean(actionButton.closest("details")?.open) || calorieTableExpanded;
-      day.calories = "";
-      save();
-      renderHealth();
-      renderCalendar();
-      renderHome();
-      notify("已删除热量记录");
-      return;
     }
     if (action === "move-master-to-today" || action === "move-task-to-master") {
       flushSave();
@@ -5478,31 +5248,6 @@
       renderCalendar();
       renderHome();
     }
-    if (action === "water-plus" || action === "water-minus") {
-      const day = ensureDay(todayKey());
-      day.water = Math.max(0, Math.min(8, day.water + (action === "water-plus" ? 1 : -1)));
-      save();
-      renderHealth();
-      renderCalendar();
-      renderHome();
-    }
-    if (action === "save-health") {
-      const day = ensureDay(todayKey());
-      day.mood = document.getElementById("moodInput").value;
-      day.energy = document.getElementById("energyInput").value;
-      day.calories = document.getElementById("calorieInput").value;
-      save();
-      renderCalendar();
-      renderHome();
-      notify("今日状态已保存");
-    }
-    if (action === "save-food") {
-      ensureDay(todayKey()).food = document.getElementById("foodInput").value;
-      save();
-      renderCalendar();
-      renderHome();
-      notify("饮食记录已保存");
-    }
     if (action === "save-inspiration") {
       const source = actionButton.dataset.inspirationSource || "reminders";
       const input = document.querySelector(`[data-inspiration-input="${source}"]`);
@@ -5516,17 +5261,6 @@
       renderCalendar();
       notify("今日灵感已保存");
       return;
-    }
-    if (action === "save-calendar-notes") {
-      const day = ensureDay(selectedDate);
-      day.food = document.getElementById("calendarFoodInput").value;
-      day.notes = document.getElementById("calendarNotesInput").value;
-      save();
-      renderHealth();
-      renderHome();
-      renderReminders();
-      renderCalendar();
-      notify("当天记录已保存");
     }
     if (action === "export") {
       exportBackup();
@@ -5646,9 +5380,96 @@
     renderFootprints();
   }, { passive: false });
 
+  // 年度目标左滑删除：拖动行，露出右侧删除按钮
+  const GOAL_SWIPE_REVEAL = 84;
+  const goalSwipeState = { row: null, startX: 0, startY: 0, offset: 0, base: 0, axis: "" };
+
+  function closeGoalSwipes(exceptRow = null) {
+    document.querySelectorAll(".goal-swipe-row.is-open").forEach((row) => {
+      if (row === exceptRow) return;
+      row.classList.remove("is-open");
+      const content = row.querySelector(".goal-swipe-content");
+      if (content) content.style.transform = "";
+    });
+  }
+
+  function resetGoalSwipe(row) {
+    if (!row) return;
+    row.classList.remove("is-dragging");
+    const content = row.querySelector(".goal-swipe-content");
+    if (content) content.style.transition = "";
+    goalSwipeState.row = null;
+  }
+
+  document.addEventListener("pointerdown", (event) => {
+    const row = event.target.closest("[data-goal-swipe]");
+    if (!row) {
+      closeGoalSwipes();
+      return;
+    }
+    if (event.target.closest("[data-action='delete-goal']")) return;
+    if (row.classList.contains("is-open")) {
+      closeGoalSwipes();
+      return;
+    }
+    const content = row.querySelector(".goal-swipe-content");
+    if (!content) return;
+    goalSwipeState.row = row;
+    goalSwipeState.startX = event.clientX;
+    goalSwipeState.startY = event.clientY;
+    goalSwipeState.offset = 0;
+    goalSwipeState.base = 0;
+    goalSwipeState.axis = "";
+    row.classList.add("is-dragging");
+    content.style.transition = "none";
+  });
+
+  document.addEventListener("pointermove", (event) => {
+    const row = goalSwipeState.row;
+    if (!row || !row.isConnected) return;
+    const dx = event.clientX - goalSwipeState.startX;
+    const dy = event.clientY - goalSwipeState.startY;
+    if (!goalSwipeState.axis) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      goalSwipeState.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (goalSwipeState.axis === "y") {
+        resetGoalSwipe(row);
+        return;
+      }
+    }
+    if (goalSwipeState.axis !== "x") return;
+    goalSwipeState.offset = Math.max(-GOAL_SWIPE_REVEAL, Math.min(0, goalSwipeState.base + dx));
+    const ratio = Math.min(1, -goalSwipeState.offset / GOAL_SWIPE_REVEAL);
+    const content = row.querySelector(".goal-swipe-content");
+    const del = row.querySelector(".goal-swipe-delete");
+    if (content) content.style.opacity = String(1 - 0.12 * ratio);
+    if (del) {
+      del.style.opacity = String(ratio);
+      del.style.transform = `translateX(${(1 - ratio) * 100}%)`;
+    }
+  });
+
+  const finishGoalSwipe = () => {
+    const row = goalSwipeState.row;
+    if (!row) return;
+    const content = row.querySelector(".goal-swipe-content");
+    const del = row.querySelector(".goal-swipe-delete");
+    row.classList.remove("is-dragging");
+    if (content) { content.style.transition = ""; content.style.opacity = ""; }
+    if (del) { del.style.opacity = ""; del.style.transform = ""; }
+    const open = goalSwipeState.axis === "x" && goalSwipeState.offset <= -GOAL_SWIPE_REVEAL / 2;
+    row.classList.toggle("is-open", open);
+    closeGoalSwipes(row);
+    goalSwipeState.row = null;
+  };
+  document.addEventListener("pointerup", finishGoalSwipe);
+  document.addEventListener("pointercancel", () => {
+    const row = goalSwipeState.row;
+    if (row) resetGoalSwipe(row);
+  });
+
   document.addEventListener("change", (event) => {
     const target = event.target;
-    if (syncCalendarHealthDraft(target)) return;
     if (target.matches("[data-task-toggle]")) {
       const task = ensureDay(target.dataset.taskDate).tasks.find((item) => item.id === target.dataset.taskToggle);
       if (task) task.done = target.checked;
@@ -5656,6 +5477,7 @@
       renderHome();
       renderReminders();
       renderCalendar();
+      if (task?.planId) renderProjects();
     }
     if (target.matches("[data-routine]")) {
       ensureDay(target.dataset.routineDate).routines[target.dataset.routine] = target.checked;
@@ -5963,7 +5785,6 @@
       if (value) value.textContent = `${Number(target.value) || 0}%`;
       return;
     }
-    if (syncCalendarHealthDraft(target)) return;
     const workoutForm = target.closest?.("[data-workout-editor]");
     if (workoutForm && (target.matches('[name="workout-title"], [data-workout-name], [data-workout-detail]'))) {
       const draft = syncWorkoutDraftFromForm(workoutForm);
@@ -6076,6 +5897,33 @@
       document.getElementById("projectAreaName").focus();
       return;
     }
+    if (form.matches("[data-plan-create]")) {
+      const project = state.projects.find((item) => item.id === form.dataset.planCreate);
+      const title = form.elements["title"].value.trim();
+      if (!project || !title) return;
+      const startDate = isDateKey(form.elements["startDate"].value) ? form.elements["startDate"].value : "";
+      const endDate = isDateKey(form.elements["endDate"].value) ? form.elements["endDate"].value : "";
+      state.plans = Array.isArray(state.plans) ? state.plans : [];
+      state.plans.push({
+        id: uid("plan"),
+        projectId: project.id,
+        goalId: project.goalId || "",
+        title: title.slice(0, 80),
+        objective: "",
+        startDate,
+        endDate: endDate && startDate && endDate < startDate ? startDate : endDate,
+        status: "未开始",
+        createdAt: todayKey(),
+        completed: false,
+        completedAt: ""
+      });
+      planDraftProjectId = "";
+      save();
+      renderProjects();
+      renderHome();
+      notify("已创建计划");
+      return;
+    }
     if (form.matches("[data-area-rename]")) {
       const previous = form.dataset.areaRename;
       const name = form.querySelector("input").value.trim();
@@ -6126,15 +5974,6 @@
       renderCalendar();
       notify("已添加待办");
     }
-    if (form.id === "calendarTaskForm") {
-      const input = document.getElementById("calendarTaskInput");
-      addDayTask(form.dataset.taskDate, input.value);
-      save();
-      renderHome();
-      renderReminders();
-      renderCalendar();
-      notify("已添加当天待办");
-    }
     if (form.matches("[data-project-update]")) {
       const project = state.projects.find((item) => item.id === form.dataset.projectUpdate);
       const description = form.querySelector("[data-project-description]")?.value || "";
@@ -6152,17 +5991,6 @@
         notify("项目日期记录已更新");
       }
       return;
-    }
-    if (form.id === "weightForm") {
-      const input = document.getElementById("weightInput");
-      if (setWeight(todayKey(), input.value)) {
-        input.value = "";
-        save();
-        renderHealth();
-        renderCalendar();
-        renderHome();
-        notify("今日体重已记录");
-      }
     }
     if (form.id === "masterTodoForm") {
       const title = document.getElementById("masterTodoTitle");
@@ -6270,6 +6098,27 @@
   resetDateContextToToday();
   save();
   renderAll();
+
+  // 供同步模块在合并远端数据后刷新界面（数据已先写入 localStorage）。
+  window.__kineticWorkbench = {
+    getState() {
+      return state;
+    },
+    applyState(nextState) {
+      if (nextState && typeof nextState === "object") {
+        state = nextState;
+        save();
+      } else {
+        state = loadState(true);
+      }
+      lastSavedContent = backupDataContent(state);
+      renderAll();
+    },
+    notify(message) {
+      notify(message);
+    },
+  };
+
   const initialPage = pageNames[location.hash.slice(1)] ? location.hash.slice(1) : "home";
   internalHistoryDepth = 0;
   history.replaceState({ ...(history.state || {}), kineticRoute: initialPage, kineticDepth: 0 }, "", `#${initialPage}`);

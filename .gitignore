@@ -1,0 +1,7 @@
+# 本地运行数据：同步密文、AI 配置（含密钥）、本地日志与截图，绝不入库
+.data/
+logs/
+out/
+.tmp-shots/
+node_modules/
+*.local

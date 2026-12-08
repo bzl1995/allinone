@@ -28,7 +28,6 @@ test("monthly reports count completed records in their own month without changin
   assert.equal(report.workouts.join(), "2026-10-01");
   assert.equal(report.projects.length, 2);
   assert.equal(report.projects.flatMap((item) => item.updates).length, 2);
-  assert.equal(report.health.map((item) => item.date).join(), "2026-10-01,2026-10-04");
   assert.equal(report.reviews.length, 1);
   assert.equal(report.reviews[0].date, "2026-10-03");
   assert.equal(report.reviews[0].text, "Review without a health entry");
@@ -339,7 +338,7 @@ test("recovery storage or normalization failure leaves the original records and 
 
 function harness() {
   const stored = new Map();
-  const elements = new Map(["autoBackupSettings", "backupNotice", "backupSyncSettings", "backupSyncNotice", "backupImportDialog", "calendarWorkoutPanel", "calendarWorkPanel", "calendarHealthPanel", "calendarProjectLogPanel", "calendarInspirationPanel", "calendarCompletedPanel"].map((id) => [id, { innerHTML: "", hidden: true, close() {}, focus() {} }]));
+  const elements = new Map(["autoBackupSettings", "backupNotice", "backupSyncSettings", "backupSyncNotice", "backupImportDialog", "calendarWorkoutPanel", "calendarProjectLogPanel", "calendarInspirationPanel", "calendarCompletedPanel"].map((id) => [id, { innerHTML: "", hidden: true, close() {}, focus() {} }]));
   const clock = { now: Date.parse("2026-10-22T10:00:00Z") };
   class ClockDate extends Date {
     constructor(...args) { super(...(args.length ? args : [clock.now])); }
@@ -354,6 +353,7 @@ function harness() {
     RESET_MARKER: "test:cleared",
     RECOVERY_STORE: "test:recovery",
     deviceId: "test-device",
+    randomId: () => "test-" + Math.random().toString(36).slice(2),
     lastSavedContent: "",
     clearTimeout() {},
     localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: (key) => stored.delete(key) },
@@ -379,9 +379,7 @@ function harness() {
     renderAll() {},
     loadState: () => JSON.parse(stored.get("test:state")),
     selectedDate: "2026-10-22",
-    calendarPanelDates: { workout: "2026-10-22", work: "2026-10-22", projects: "2026-10-22", inspiration: "2026-10-22" },
-    editingCalendarHealthDate: null,
-    calendarHealthDraft: null,
+    calendarPanelDates: { workout: "2026-10-22", projects: "2026-10-22" },
     currentLanguage: "zh",
     projectAreaFilter: "all",
     workoutPlans: Object.fromEntries(Array.from({ length: 7 }, (_, index) => [index, { title: `Workout ${index}`, items: [["1", "Test exercise", "10 reps"]] }])),
@@ -389,9 +387,8 @@ function harness() {
     uid: () => randomUUID(),
     flushSave() {},
     notify() {},
-    ensureDay: () => ({ water: 0, food: "", notes: "", calories: "", inspiration: "Test inspiration" }),
+    ensureDay: () => ({ notes: "", inspiration: "Test inspiration" }),
     completionFor: () => ({ rate: 0, done: 0, total: 0 }),
-    weightOn: () => null,
     projectLogsOn: (date) => [{ project: "Test project", text: `Record on ${date}` }],
     dayText: (date) => date,
     localizedPlanTitle: (title) => title,
@@ -632,14 +629,12 @@ test("global search covers every module, old dates, future events, and completed
   const before = JSON.stringify(data);
   const results = app.searchWorkbench("prism", data);
   const types = new Set(results.map((entry) => entry.type));
-  for (const type of ["project", "project-record", "goal", "priority", "task", "milestone", "event", "inspiration", "health", "routine", "training", "workout", "breeze", "area"]) assert.ok(types.has(type), type);
+  for (const type of ["project", "project-record", "goal", "priority", "task", "milestone", "event", "inspiration", "routine", "training", "workout", "breeze", "area"]) assert.ok(types.has(type), type);
   assert.ok(results.some((entry) => entry.id === "p2"));
   assert.ok(results.some((entry) => entry.type === "task" && entry.date === "2025-04-01"));
   assert.ok(results.some((entry) => entry.type === "event" && entry.date === "2027-01-05"));
   assert.equal(app.searchWorkbench("Prism past action", data).length, 1, "Linked action and log should not duplicate");
   assert.equal(app.searchWorkbench("Prism idea", data).length, 1, "Equivalent language content should not duplicate");
-  assert.ok(app.searchWorkbench("weight 62", data).some((entry) => entry.date === "2025-02-02"));
-  assert.ok(app.searchWorkbench("calories 0", data).some((entry) => entry.date === "2025-04-01"));
   assert.equal(JSON.stringify(data), before, "Searching must not create days or change user data");
   assert.equal(stored.size, 0, "Searching must not persist anything");
 });
@@ -673,20 +668,17 @@ test("calendar panel dates navigate independently and reset together only on a m
   assert.equal(app.shiftCalendarPanelDate("projects", -1), true);
   assert.equal(app.calendarPanelDates.projects, "2025-12-31");
   assert.equal(app.calendarPanelDates.workout, "2026-01-01");
-  assert.equal(app.calendarPanelDates.work, "2026-01-01");
-  assert.equal(app.calendarPanelDates.inspiration, "2026-01-01");
   assert.equal(app.selectedDate, "2026-10-22");
-  assert.equal(app.shiftCalendarPanelDate("health", 1), false);
   app.resetCalendarPanelDates("2024-02-28");
-  app.shiftCalendarPanelDate("work", 1);
-  assert.equal(app.calendarPanelDates.work, "2024-02-29");
+  app.shiftCalendarPanelDate("workout", 1);
+  assert.equal(app.calendarPanelDates.workout, "2024-02-29");
   app.resetCalendarPanelDates("2026-10-22");
   assert.ok(Object.values(app.calendarPanelDates).every((date) => date === "2026-10-22"));
 });
 
 test("a panel render leaves other panels untouched and binds edits to its displayed date", () => {
-  const panels = { workout: "calendarWorkoutPanel", work: "calendarWorkPanel", projects: "calendarProjectLogPanel", inspiration: "calendarInspirationPanel" };
-  const ids = [...Object.values(panels), "calendarHealthPanel", "calendarCompletedPanel"];
+  const panels = { workout: "calendarWorkoutPanel", projects: "calendarProjectLogPanel" };
+  const ids = [...Object.values(panels), "calendarInspirationPanel", "calendarCompletedPanel"];
   for (const [panel, targetId] of Object.entries(panels)) {
     const { context: app } = harness();
     for (const id of ids) app.document.getElementById(id).innerHTML = `Keep ${id}`;
@@ -696,7 +688,5 @@ test("a panel render leaves other panels untouched and binds edits to its displa
     assert.ok(markup.includes("2026-10-21"), `${panel} should render its own date`);
     assert.ok(markup.includes(`data-calendar-panel="${panel}"`));
     for (const id of ids.filter((id) => id !== targetId)) assert.equal(app.document.getElementById(id).innerHTML, `Keep ${id}`, `${panel} unexpectedly changed ${id}`);
-    if (panel === "work") assert.ok(markup.includes('id="calendarTaskForm" data-task-date="2026-10-21"'));
-    if (panel === "inspiration") assert.ok(markup.includes('data-inspiration-date="2026-10-21"'));
   }
 });

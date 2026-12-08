@@ -1,7 +1,7 @@
 {
-  "name": "个人工作台 · Kinetic Life OS",
-  "short_name": "个人工作台",
-  "description": "一个本地优先的个人工作台，用于管理目标、项目、日程、健康和健身计划。",
+  "name": "allinone · 个人工作台",
+  "short_name": "allinone",
+  "description": "allinone：目标、项目、今日、日历、身体和健身放在一起的个人工作台，支持多端加密同步。",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",

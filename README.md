@@ -1,3 +1,87 @@
+# allinone · 个人工作台
+
+把 `daoyi2026/kinetic-life-os` 原样跑在自己的电脑上：静态 PWA + 一个零依赖 Node 服务（静态托管 + 端到端加密同步）。电脑和同一 Wi-Fi 下的手机都能打开，共用一份数据。
+
+## 启动
+
+```bash
+cd G:/cc_project/allinone
+node server.mjs
+```
+
+- 电脑：<http://localhost:8788>
+- 手机：与电脑连同一个 Wi-Fi，打开启动日志里打印的地址，例如 <http://192.168.1.191:8788>
+- 端口可用 `PORT=8790 node server.mjs` 修改；同步数据默认写到 `.data/sync`，可用 `DATA_DIR=...` 修改。
+
+手机打不开时：确认两台设备在同一网段；Windows 防火墙放行 Node 的入站连接（专用网络）；公司/酒店 Wi-Fi 常开启客户端隔离，需要换网络或用手机热点。
+
+首次使用如被防火墙拦截，可在管理员 PowerShell 执行：
+
+```powershell
+New-NetFirewallRule -DisplayName "allinone 8788" -Direction Inbound -Protocol TCP -LocalPort 8788 -Action Allow -Profile Private
+```
+
+已知限制：手机通过 `http://192.168.x.x:8788` 访问属于非安全上下文，浏览器不注册 Service Worker，因此**不能离线使用**，也不能“安装”为离线 PWA；数据记录和同步功能不受影响。电脑用 `localhost` 访问时不受此限制。
+
+注意：浏览器记录按“地址”隔离。电脑换网络导致局域网 IP 变化时，本机 localStorage 会是新的一份，请用同步码重新加入（或固定电脑局域网 IP）。
+
+## 多端同步（端到端加密）
+
+在「设置与备份 → 多端同步」里：
+
+1. 电脑点「生成并开启同步」，得到 12 位同步码（如 `7K2M-9QXD-4VBH`）。
+2. 手机点「加入」，输入同步码。手机会以云端数据替换本机现有记录（建议先在旧设备导出 JSON 备份）。
+3. 之后两端每 60 秒自动合并一次，也可以点「立即同步」。合并粒度是「每条记录 / 每天 / 每个标量」，删除也会同步。
+
+同步码就是密码：服务器只保存 AES-256-GCM 密文，忘记同步码无法解密云端数据，也无法找回。密钥只在浏览器里用 PBKDF2-SHA256 派生；服务端不接触明文。导出 JSON 不包含同步码和密钥。
+
+## AI 目标拆解
+
+在「设置与备份 → AI 目标拆解」填写 OpenAI 兼容接口：
+
+- **接口地址**：填到 `/v1` 即可（如 `https://example.com/v1`），服务端会自动补 `/chat/completions`；地址本身以 `/chat/completions` 结尾时直接使用。
+- **模型名称**：如 `gpt-4o-mini`、`deepseek-chat` 等中转支持的模型名。
+- **API Key**：只写入本机服务器 `.data/ai-config.json`，不会下发到浏览器，也不会进入导出备份；设置页只显示“已保存”。
+
+配置好后，首页「进度概览」或「项目推进」页点「AI 拆分」：
+
+1. 填写目标、领域、期望完成日期、每周可投入小时数和补充信息。
+2. 点「下一步」，服务端先返回 2–4 个会改变拆解方案的问题（验收标准、已有基础、硬性截止等）；逐条回答或留空，也可以跳过追问直接拆。
+3. 服务端结合回答返回「目标复述 → 假设 / 风险 → 项目 → 计划 → 任务」结构化草稿。
+4. 预览里逐个勾选计划和任务，选择挂到新年度目标、现有目标或不建目标，点「应用到工作台」才写入。
+
+数据结构固定为四层：**一个目标对应一个项目，一个项目下分多个计划，计划下是具体日期的任务**。计划进度和项目进度按任务勾选自动计算；在项目卡片里可以手动新增或删除计划，删除计划和项目时任务会保留在当天待办里。
+
+AI 只生成草稿，不会直接改数据；输出有数量上限和长度限制，接口超时 90 秒。未配置时按钮会引导到设置页。如果中转不支持 `response_format: json_object`，服务端会自动去掉该参数重试一次。
+
+注意：这个服务按“本机 / 可信局域网、单用户”设计，`/api/ai/*` 没有账号鉴权。不要把 8788 端口暴露到公网；在公共 Wi-Fi 上建议关闭服务或改用手机热点。
+
+## 数据放在哪
+
+- 浏览器 localStorage 键：`serene-personal-workspace-v1`（工作台记录，仅本机）
+- 同步配置：`allinone.sync.v1`；合并账本：`allinone.sync.ledger.v1`
+- 服务端密文：`G:/cc_project/allinone/.data/sync/<32位id>.json`
+- AI 配置（含密钥）：`G:/cc_project/allinone/.data/ai-config.json`；不要把 `.data` 目录发给别人
+
+迁移设备除了同步码，也可以随时用「导出备份 / 导入备份」走 JSON。
+
+## 验证
+
+```bash
+node scripts/test-sync.mjs     # 起两个隔离的 Chrome，模拟电脑和手机，验证创建/加入/双向合并/删除/密文
+node scripts/test-ai.mjs       # 本地假上游 + 浏览器，验证配置、拆解、预览、勾选应用
+```
+
+需要本机安装 Chrome；可用 `CHROME_PATH` 指定路径。截图脚本：`node scripts/shot.mjs <url> <out.png> [宽] [高] [滚动到选择器] [先点击的选择器]`。两个测试脚本都会清理自己写入的 `.data` 配置。
+
+## 说明
+
+- 上游项目：<https://github.com/daoyi2026/kinetic-life-os>，GPL-3.0；本目录保留其 LICENSE 与 PRIVACY。
+- 仅在本机 / 自己的服务器使用，单用户；不接第三方云同步，不做多租户。
+- 上游 README 原文保留在下方，功能说明以上游为准。
+
+---
+
 <p align="center">
   <img src="assets/social-preview.jpg" alt="Kinetic Life OS — a local-first personal workbench" width="100%">
 </p>
@@ -28,12 +112,12 @@ Current release: v1.4.4
 
 ## 为什么是 Kinetic Life OS / Why Kinetic Life OS
 
-生活常常被拆散在待办、备忘录、健康 App 和表格里。Kinetic Life OS 用日期把项目、日常行动、身体状态、训练和灵感重新连接起来，让今天完成的一件小事，慢慢成为之后可以回看的生活轨迹。
+生活常常被拆散在待办、备忘录、项目文档和表格里。Kinetic Life OS 用日期把项目、日常行动、训练和灵感重新连接起来，让今天完成的一件小事，慢慢成为之后可以回看的生活轨迹。
 
-Life is often fragmented across task lists, notes, health apps, and spreadsheets. Kinetic Life OS reconnects projects, everyday actions, wellbeing, workouts, and ideas through time—without turning personal life into a noisy productivity dashboard.
+Life is often fragmented across task lists, notes, project docs, and spreadsheets. Kinetic Life OS reconnects projects, everyday actions, workouts, and ideas through time—without turning personal life into a noisy productivity dashboard.
 
-- **一条可以回看的轨迹 / One visible trajectory**：从今天要做的事，到长期项目、健康趋势和突然出现的灵感，都能在日历中重新相遇。<br>
-  Daily tasks, long-term projects, health trends, workouts, and ideas come back together in the calendar.
+- **一条可以回看的轨迹 / One visible trajectory**：从今天要做的事，到长期项目、训练和突然出现的灵感，都能在日历中重新相遇。<br>
+  Daily tasks, long-term projects, workouts, and ideas come back together in the calendar.
 - **数据默认留在本地 / Local by default**：记录保存在当前浏览器，不需要注册，也不会自动上传到云端。<br>
   Records stay in the current browser. No sign-up or automatic cloud upload is required.
 - **温和而不是催促 / Gentle, not demanding**：关注变化、复盘和长期方向，而不是用更多红点与数字制造压力。<br>
@@ -55,12 +139,6 @@ Review completion status, today's tasks, current priorities, annual goals, and t
 
 Create and manage long-term projects with status, area, progress, review dates, and next actions. The project overview updates from the project cards, while each project keeps its own update history and can be filtered by status or area.
 
-### 健康管理 / Health records
-
-记录体重、心情、精力、饮食热量、饮水和饮食简记，并通过趋势面板观察连续变化。数据只保存在当前浏览器。
-
-Track weight, mood, energy, calories, hydration, and food notes, then review changes through trend panels. Health data stays in the current browser.
-
 ### 健身计划 / Fitness plan
 
 按每周 3 次力量训练、2 次有氧训练的节奏安排运动。训练日历、每日训练、早晚维护项目和专项训练都可以按日期查看或更新，并记录完成情况。
@@ -75,9 +153,9 @@ Manage daily tasks, long-term tasks, important dates, and today's inspiration in
 
 ### 日历看板 / Calendar dashboard
 
-选择任意日期，集中查看当天计划、训练、身体状态、饮水、体重、项目推进和灵感记录。日历页也可以补记当天事项与复盘。
+选择任意日期，集中查看当天计划、训练、项目推进和灵感记录。日历页也可以补记当天事项。
 
-Select any date to review plans, workouts, wellbeing, hydration, weight, project updates, and inspiration together. You can also add tasks and daily reflections from the calendar view.
+Select any date to review plans, workouts, project updates, and inspiration together. You can also add tasks from the calendar view.
 
 ### 行则将至 / Inspiration trail
 
@@ -91,8 +169,8 @@ The Inspiration trail turns daily ideas into a slowly forming visual path. Filte
   No account, backend, or cloud sync is required; records stay in the current browser by default.
 - **中英文界面 / Bilingual interface**：界面可以切换中文和英文；用户自己输入的项目、待办和灵感不会被自动翻译。<br>
   The interface switches between Chinese and English; user-entered projects, tasks, and inspirations are not machine-translated.
-- **轻量复盘 / Gentle review**：用日期把行动、状态、运动、健康和灵感重新连起来，既能看今天，也能回看一段时间后的变化。<br>
-  Dates connect actions, states, workouts, health records, and ideas so you can focus on today while still seeing change over time.
+- **轻量复盘 / Gentle review**：用日期把行动、运动、项目和灵感重新连起来，既能看今天，也能回看一段时间后的变化。<br>
+  Dates connect actions, workouts, projects, and ideas so you can focus on today while still seeing change over time.
 - **手动掌控 / User-controlled data**：支持 JSON 导出和导入，也可以清除当前设备记录。<br>
   JSON export/import is available, and current-device records can be cleared from Settings & backup.
 
@@ -104,8 +182,8 @@ The Inspiration trail turns daily ideas into a slowly forming visual path. Filte
    Create projects in Project progress and define their status, progress, and next action.
 3. 在“日常提醒”里记录今天要做的事、长期事项和突然出现的灵感。<br>
    Use Daily reminders for today's tasks, long-term items, and ideas that appear during the day.
-4. 在“健康管理”和“健身计划”里记录身体反馈与训练完成情况。<br>
-   Record body feedback and workout completion in Health records and Fitness plan.
+4. 在“健身计划”里记录训练完成情况。<br>
+   Record workout completion in Fitness plan.
 5. 在“日历看板”和“行则将至”里回看某一天，或观察一段时间形成的轨迹。<br>
    Use Calendar dashboard and Inspiration trail to revisit a day or observe a longer pattern.
 6. 定期在“设置与备份”里导出 JSON 文件。<br>

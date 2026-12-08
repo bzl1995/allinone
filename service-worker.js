@@ -1,10 +1,11 @@
-const CACHE_NAME = "kinetic-life-os-v109-shell";
+const CACHE_NAME = "allinone-v133-shell";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest?v=5",
-  "./app-v2.css?v=137",
-  "./app-v2.js?v=137",
+  "./app-v2.css?v=154",
+  "./app-v2.js?v=155",
+  "./ai-plan.js?v=4",
   "./assets/xiaohongshu.svg?v=1",
   "./assets/icon.svg?v=5",
   "./assets/icon-smile-180.png?v=5",
@@ -33,6 +34,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
+  // 同步接口必须直连服务器，不能进缓存
+  if (new URL(request.url).pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
     event.respondWith(

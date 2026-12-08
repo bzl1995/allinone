@@ -11,8 +11,8 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=5" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-smile-180.png?v=5" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
-  <title>个人工作台 · Kinetic Life OS</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <title>allinone · 个人工作台</title>
   <style>
     :root{--bg:#f9f9f8;--paper:#fff;--soft:#f1f3f1;--soft-2:#e7ebe7;--ink:#1a1c1c;--muted:#717873;--line:#d9ded9;--green:#607b69;--green-soft:#dcebe1;--blue:#5b7381;--blue-soft:#e6eef1;--gold:#9c7a43;--gold-soft:#f3ead9;--rose:#936c76;--rose-soft:#f2e7ea;--danger:#9b4c43;--serif:Georgia,"Songti SC","Noto Serif SC",serif;--sans:-apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Microsoft YaHei",sans-serif;--shadow:0 6px 22px rgba(31,42,35,.05);--r:16px}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}button,input,textarea,select{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid rgba(96,123,105,.23);outline-offset:2px}
@@ -42,6 +42,79 @@
     #page-home>.hero,#page-home>#home-metrics-section{display:none}.grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}.project-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.project-card{padding:26px}.project-card h3{font-size:23px}.project-symbol{width:42px;height:42px;border-radius:8px;background:#d1e4d7}.focus-card{border-radius:12px;background-color:#181e1a;background-image:radial-gradient(rgba(255,255,255,.11) .7px,transparent .7px);background-size:26px 26px}.focus-time{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:48px}.health-grid{grid-template-columns:2fr 1fr}.weight-chart{height:270px}.water-meter{margin:28px 0}.workout-table-wrap{border-radius:12px;background:#fff}.schedule{border-radius:8px}.schedule.active{border-left:4px solid #516258;background:#fff}.routine{border-radius:8px}.privacy{background:#f3f4f3;border-color:#dce3de}.metric{min-height:130px}.footer{margin-top:54px}
     @media(max-width:1100px){.home-bento{grid-template-columns:1fr 1fr}.stage-card{grid-column:1/-1;min-height:230px}.home-second{grid-template-columns:1fr}.quick-cards{grid-template-columns:repeat(2,1fr)}.project-list{grid-template-columns:1fr}.top-search{width:210px}}
     @media(max-width:760px){body{font-size:14px}.sidebar{display:none}.main{width:100%;margin:0}.content{padding:0 16px 92px}.topbar{height:78px;margin:0 -16px 22px;padding:0 16px}.crumb strong{font-size:25px}.crumb strong:before{content:""}.crumb:after,.top-search{display:none}.top-actions{margin-left:auto}.page-title{padding:4px 0 20px}.page-title h2{font-size:34px}.page-title p{font-size:14px}.home-bento{grid-template-columns:1fr;gap:14px}.home-bento .card{min-height:auto;padding:20px}.stage-card{grid-column:auto;min-height:220px}.home-second{gap:14px}.progress-panel{min-height:290px}.calendar-card{padding:18px}.quick-cards{grid-template-columns:1fr 1fr;gap:10px}.quick-card{min-height:116px;padding:16px}.quick-card strong{font-size:17px}.grid-4,.grid-3,.grid-2{grid-template-columns:1fr}.section{margin-top:28px}.section-head{align-items:center}.section-head h2{font-size:24px}.card-title h3{font-size:21px}.health-grid{grid-template-columns:1fr}.weight-chart{height:200px}.project-card{padding:18px}.project-head{flex-direction:column}.project-actions{width:100%;justify-content:space-between}.focus-grid{grid-template-columns:1fr}.mobile-nav{grid-template-columns:repeat(6,1fr);border-radius:10px}.home-project-section{display:none}}
+  </style>
+  <style id="allinone-sync-style">
+    .sync-setup{display:grid;gap:10px;margin-top:12px}
+    .sync-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .sync-input{flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:inherit}
+    .sync-code-line{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+    .sync-code{font:700 16px var(--mono);letter-spacing:.14em;background:var(--green-soft);border:0;border-radius:10px;padding:8px 12px;cursor:pointer;color:#163300}
+    .sync-hint{font-size:12px;color:var(--muted)}
+    .sync-note{font-size:11px;line-height:1.6;color:var(--muted);margin:2px 0 0}
+    .sync-status{font-size:12px;min-height:18px;color:var(--muted)}
+    .sync-status.ok{color:var(--green)}
+    .sync-status.danger{color:#a33}
+  </style>
+  <style id="allinone-ai-style">
+    .ai-modal{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:24px}
+    .ai-modal-backdrop{position:absolute;inset:0;background:rgba(22,26,23,.42);backdrop-filter:blur(2px)}
+    .ai-modal-dialog{position:relative;width:min(880px,100%);max-height:88vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+    .ai-modal-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;padding:20px 22px 14px;border-bottom:1px solid var(--line)}
+    .ai-modal-head h2{margin:0;font:600 22px var(--serif)}
+    .ai-modal-head p{margin:4px 0 0;color:var(--muted);font-size:12px}
+    .ai-modal-close{border:0;background:transparent;font-size:26px;line-height:1;color:var(--muted);padding:0 4px;border-radius:8px}
+    .ai-modal-close:hover{background:var(--surface-soft);color:var(--ink)}
+    .ai-modal-body{overflow:auto;padding:18px 22px 22px}
+    body.ai-modal-open{overflow:hidden}
+    .ai-plan-form{display:grid;gap:12px}
+    .ai-form-grid{display:grid;grid-template-columns:1.2fr 1fr .7fr;gap:10px}
+    .ai-form-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
+    .ai-plan-status{font-size:12px;color:var(--muted);min-height:18px}
+    .ai-plan-status.danger{color:#a33}
+    .ai-plan-status.ok{color:var(--green)}
+    .ai-plan-note{font-size:11px;line-height:1.6;color:var(--muted);margin:0}
+    .ai-plan-empty{display:grid;gap:12px;font-size:14px}
+    .ai-plan-restate{padding:14px 16px;border-radius:12px;background:var(--surface-tint);border:1px solid var(--line)}
+    .ai-plan-restate small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+    .ai-plan-restate p{margin:6px 0 0;font:500 17px/1.45 var(--serif)}
+    .ai-plan-section{margin-top:18px}
+    .ai-plan-section h3{margin:0 0 8px;font:600 15px var(--sans)}
+    .ai-plan-section ul{margin:0;padding-left:20px;color:var(--muted);font-size:13px}
+    .ai-plan-section li{margin:3px 0}
+    .ai-plan-muted{color:var(--muted);font-size:13px;margin:0}
+    .ai-plan-goal-row{display:flex;flex-wrap:wrap;gap:8px}
+    .ai-plan-goal-row .select{flex:1;min-width:220px}
+    .ai-plan-goal-row .input{flex:1;min-width:220px}
+    .ai-plan-item{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
+    .ai-plan-item + .ai-plan-item{margin-top:6px}
+    .ai-plan-item input{margin-top:3px;flex:none}
+    .ai-plan-item-main{display:grid;gap:2px;min-width:0}
+    .ai-plan-item-main strong{font-size:13px;font-weight:600}
+    .ai-plan-item-main small{font-size:11px;color:var(--muted);line-height:1.5}
+    .ai-plan-week{margin-top:10px}
+    .ai-plan-week-head{font-size:12px;color:var(--muted);margin-bottom:4px}
+    .ai-plan-task .ai-plan-item-main strong{font-weight:500}
+    .ai-config-form{display:grid;gap:10px;margin-top:12px}
+    .ai-config-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    .ai-config-ok{color:var(--green)!important;font-size:12px;margin:8px 0 0}
+    .ai-config-warn{color:var(--gold)!important;font-size:12px;margin:8px 0 0}
+    .ai-config-note{font-size:11px;line-height:1.6;color:var(--muted);margin:0}
+    .ai-config-status{font-size:12px;color:var(--muted)}
+    .ai-config-status.ok{color:var(--green)}
+    .ai-config-status.danger{color:#a33}
+    .ai-plan-block{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft)}
+    .ai-plan-block-head{display:flex;gap:10px;align-items:flex-start;padding-bottom:8px;border-bottom:1px solid var(--line);cursor:pointer}
+    .ai-plan-block-head input{margin-top:3px;flex:none}
+    .ai-plan-block .ai-plan-item{background:#fff}
+    .ai-hint{display:block;color:var(--muted);font-size:11px;margin:-2px 0 6px}
+    .ai-clarify-question{margin-top:10px}
+    @media(max-width:760px){
+      .ai-modal{padding:0;align-items:stretch}
+      .ai-modal-dialog{width:100%;max-height:100vh;height:100%;border-radius:0;border:0}
+      .ai-modal-body{padding:14px 16px 28px}
+      .ai-form-grid{grid-template-columns:1fr}
+      .ai-plan-section{margin-top:14px}
+    }
   </style>
   <style id="kinetic-review-v1">
     :root{
@@ -146,7 +219,7 @@
     }
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
   </style>
-    <link rel="stylesheet" href="app-v2.css?v=137" />
+    <link rel="stylesheet" href="app-v2.css?v=154" />
 </head>
 <body>
   <a class="skip-link" href="#mainContent">跳到主要内容</a>
@@ -157,7 +230,6 @@
       <nav class="nav-list" aria-label="主导航">
         <a class="nav-link active" href="#home" data-page="home"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10.5V20h14v-9.5"/><path d="M9 20v-6h6v6"/></svg></span>总览</a>
         <a class="nav-link" href="#work" data-page="work"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3z"/><path d="M3 7V5h7l2 2"/></svg></span>工作计划</a>
-        <a class="nav-link" href="#health" data-page="health"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.8 5.8a5.5 5.5 0 0 0-7.8 0L12 6.9l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.4a5.5 5.5 0 0 0 0-7.8z"/></svg></span>健康管理</a>
         <a class="nav-link" href="#fitness" data-page="fitness"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></span>健身计划</a>
         <a class="nav-link" href="#reminders" data-page="reminders"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></svg></span>日常提醒</a>
         <a class="nav-link" href="#milestones" data-page="milestones"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 5h11l-2 4 2 4H5"/></svg></span>重要事项</a>
@@ -184,14 +256,12 @@
             <article class="card progress-panel"><h3>本月完成率</h3><div class="score-ring progress-ring-large" id="monthRing"><div><strong id="monthProgress">0%</strong><span>计划事项</span></div></div><div id="homeMetrics" style="display:none"></div></article>
             <article class="card calendar-card"><div class="card-title"><div><h3>日历</h3><small>选择日期，查看计划与复盘</small></div><button class="link-button" data-page="calendar">查看完整日历 →</button></div><div class="calendar-head"><span class="calendar-month" id="homeCalendarMonth"></span><div class="calendar-controls"><button data-action="home-prev-month" aria-label="上个月">‹</button><button data-action="home-next-month" aria-label="下个月">›</button></div></div><div class="weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div><div class="calendar-grid" id="homeCalendarGrid"></div><div class="calendar-foot" id="homeCalendarFoot"></div></article>
           </section>
-          <section class="section"><div class="grid quick-cards"><button class="card quick-card" data-page="health"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.8 5.8a5.5 5.5 0 0 0-7.8 0L12 6.9l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.4a5.5 5.5 0 0 0 0-7.8z"/></svg></span><strong>健康</strong><small>体重、饮食与状态记录</small></button><button class="card quick-card" data-page="fitness"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></span><strong>健身</strong><small>查看每周训练安排</small></button><button class="card quick-card" data-page="milestones"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 5h11l-2 4 2 4H5"/></svg></span><strong>重要事项</strong><small>重要事项与日期</small></button><button class="card quick-card" data-page="reminders"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></svg></span><strong>日常提醒</strong><small>查看今天的计划事项</small></button></div></section>
+          <section class="section"><div class="grid quick-cards"><button class="card quick-card" data-page="fitness"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></span><strong>健身</strong><small>查看每周训练安排</small></button><button class="card quick-card" data-page="milestones"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 5h11l-2 4 2 4H5"/></svg></span><strong>重要事项</strong><small>重要事项与日期</small></button><button class="card quick-card" data-page="reminders"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></svg></span><strong>日常提醒</strong><small>查看今天的计划事项</small></button></div></section>
           <section class="section"><div class="section-head"><div><h2>今天要做</h2><p>优先完成少量、明确、可以落地的事项。</p></div><button class="btn secondary" data-page="calendar">编辑今日计划</button></div><div class="grid grid-3" id="homeReminders"></div></section>
           <section class="section home-project-section"><div class="section-head"><div><h2>重点项目</h2><p>每个项目保留一个清晰的下一步。</p></div><button class="link-button" data-page="work">查看全部项目</button></div><div class="grid grid-3" id="homeProjects"></div></section>
         </section>
 
         <section class="screen" id="page-work" data-screen="work"><div class="page-title"><div class="eyebrow">工作与项目</div><h2>项目推进</h2><p>集中管理工作、学习、生活与产品实验，并持续记录每个项目的下一步和推进历史。</p></div><section class="section"><div class="section-head"><div><h2>正在推进</h2><p>修改状态、进度和下一步后，内容会自动保存在当前设备。</p></div><button class="btn green" data-action="add-project">＋ 新项目</button></div><div class="project-list" id="projectList"></div></section><section class="section"><div class="focus-grid"><div class="focus-card"><div><div class="eyebrow">专注计时</div><h3>先完成一个小任务</h3><p>选择当前最重要的一项，用 25 分钟开始推进。</p></div><div class="focus-time" id="focusTime">25:00</div><div class="focus-actions"><button class="btn white" data-action="focus-toggle" id="focusToggle">开始专注</button><button class="btn" data-action="focus-reset">重置</button></div></div><div class="card"><div class="card-title"><div><h3>本周行动统计</h3><small>根据本周完成记录自动统计</small></div></div><div class="grid grid-2"><div class="metric"><div class="metric-label">工作推进</div><div class="metric-value" id="workApply">0</div><div class="metric-note">已完成事项</div></div><div class="metric"><div class="metric-label">项目沟通</div><div class="metric-value" id="workPhd">0</div><div class="metric-note">已完成事项</div></div><div class="metric"><div class="metric-label">创作与输出</div><div class="metric-value" id="workOutput">0</div><div class="metric-note">本周输出</div></div><div class="metric"><div class="metric-label">英语口语</div><div class="metric-value" id="workEnglish">0</div><div class="metric-note">本周练习</div></div></div></div></div></section></section>
-
-        <section class="screen" id="page-health" data-screen="health"><div class="page-title"><div class="eyebrow">健康记录</div><h2>身体状态</h2><p>记录体重、饮水、饮食和每日状态，用连续趋势帮助你调整节奏。</p></div><section class="section"><div class="health-grid"><div class="card"><div class="card-title"><div><h3>体重趋势</h3><small>每次记录会形成一个趋势节点</small></div></div><div class="weight-chart" id="weightChart"></div><form class="form-row" id="weightForm" style="margin-top:16px"><input class="input" id="weightInput" type="number" step="0.1" min="0" inputmode="decimal" placeholder="今日体重（kg）" aria-label="今日体重，单位千克" required><button class="btn green" type="submit">记录</button></form><div class="inline-note" id="weightNote">数据仅保存在当前浏览器。</div></div><div class="card"><div class="card-title"><div><h3>今日状态</h3><small id="healthDateLabel">今天</small></div></div><div class="field"><label for="moodInput">心情</label><select class="select" id="moodInput"><option value="">尚未记录</option><option>很好</option><option>平稳</option><option>一般</option><option>低落</option></select></div><div class="field" style="margin-top:12px"><label for="energyInput">精力</label><select class="select" id="energyInput"><option value="">尚未记录</option><option>充足</option><option>正常</option><option>偏低</option><option>疲惫</option></select></div><div class="field" style="margin-top:12px"><label for="calorieInput">饮食热量（可选）</label><input class="input" id="calorieInput" type="number" min="0" inputmode="numeric" placeholder="例如：1800"></div><button class="btn secondary" data-action="save-health" style="margin-top:13px">保存状态</button></div></div></section><section class="section"><div class="grid grid-2"><div class="card"><div class="card-title"><div><h3>今日饮水</h3><small>每杯按约 250 毫升估算</small></div><span class="tag blue" id="waterLabel">0 / 8 杯</span></div><div class="water-meter" id="waterMeter"></div><div class="form-row"><button class="btn green" data-action="water-plus">＋ 记录一杯</button><button class="btn secondary" data-action="water-reset">清零</button></div></div><div class="card health-note"><strong>减重目标提示</strong><p>根据身体反馈调整记录节奏，优先观察连续趋势，不用单日数字评价自己。</p></div></div></section><section class="section"><div class="card"><div class="card-title"><div><h3>饮食简记</h3><small>记录主要食物和大致份量，便于之后估算热量。</small></div></div><textarea class="textarea" id="foodInput" placeholder="早餐：……\n午餐：……\n晚餐：……"></textarea><button class="btn secondary" data-action="save-food" style="margin-top:10px">保存饮食记录</button></div></section></section>
 
         <section class="screen" id="page-fitness" data-screen="fitness"><div class="page-title"><div class="eyebrow">训练与恢复</div><h2>健身计划</h2><p>每周安排 3 次力量训练和 2 次有氧训练；正式训练控制在 60 分钟以内，以无痛、稳定和持续为优先。</p></div><section class="section"><div class="grid grid-3" id="fitnessStats"></div></section><section class="section"><div class="grid grid-2"><div class="card"><div class="card-title"><div><h3>每周安排</h3><small>当天的训练可以标记完成</small></div></div><div class="schedule-list" id="scheduleList"></div></div><div class="card"><div class="card-title"><div><h3>每日维护</h3><small>早上激活，晚上恢复</small></div></div><div class="routine-list" id="routineList"></div></div></div></section><section class="section"><div class="section-head"><div><h2>力量训练</h2><p>每个力量日 7 个动作：主训练 4 组，补充动作 3 组。</p></div></div><div class="workout-table-wrap"><table class="workout-table"><thead><tr><th>训练日</th><th>动作 1–2</th><th>动作 3–4</th><th>动作 5–7</th><th>热身与拉伸</th></tr></thead><tbody><tr><td>力量 A<br><small>肩背手臂 · 全站立</small></td><td>站姿哑铃肩推<br>4 × 8–12<br><br>站姿单臂哑铃划船<br>4 × 10–12/侧</td><td>站姿俯身反向飞鸟<br>4 × 12–15<br><br>站姿哑铃侧平举<br>4 × 10–15</td><td>站姿哑铃弯举<br>3 × 10–12<br><br>站姿哑铃三头伸展<br>3 × 10–12<br><br>站姿靠墙滑手<br>3 × 8–12</td><td>热身 6–8 分钟；胸肌、背阔肌、前臂拉伸 5–8 分钟</td></tr><tr><td>力量 B<br><small>臀腿核心</small></td><td>哑铃深蹲<br>4 × 10–12<br><br>臀桥<br>4 × 12–15</td><td>哑铃罗马尼亚硬拉<br>4 × 10–12<br><br>扶墙辅助静态分腿蹲<br>3 × 8–12/侧</td><td>扶墙辅助后撤弓步<br>3 × 8–10/侧<br><br>鸟狗式<br>3 × 8–10/侧<br><br>死虫式<br>3 × 8–10/侧</td><td>髋、踝、徒手深蹲热身 6–8 分钟；髋屈肌、臀、大腿后侧拉伸 5–8 分钟</td></tr><tr><td>力量 C<br><small>背臀稳定与后链</small></td><td>单臂哑铃划船<br>4 × 10–12/侧<br><br>俯身反向飞鸟<br>4 × 12–15</td><td>哑铃罗马尼亚硬拉<br>4 × 10–12<br><br>单腿臀桥<br>4 × 10–12/侧</td><td>鸟狗式<br>3 × 8–10/侧<br><br>站姿单侧提重行走 / 原地抬膝<br>3 × 30–45 秒/侧<br><br>站姿靠墙滑手<br>3 × 8–12</td><td>走步、绕肩、胸椎旋转、髋铰链热身 6–8 分钟；背阔肌、胸、臀、后链拉伸 5–8 分钟</td></tr></tbody></table></div></section><section class="section"><div class="grid grid-2"><div class="card"><div class="card-title"><div><h3>有氧训练 A</h3><small>3 个项目 · 约 50–58 分钟</small></div></div><div class="routine-list"><div class="routine"><span>1｜低冲击有氧<small>快走、坡度走、骑行或游泳四选一 · 25–30 分钟</small></span></div><div class="routine"><span>2｜肩背与胸椎灵活<small>绕肩、肩胛前伸后缩、靠墙滑手、胸椎旋转 · 10–12 分钟</small></span></div><div class="routine"><span>3｜手腕与小关节<small>屈伸、旋前旋后、手指张合、前臂放松 · 8–10 分钟</small></span></div></div></div><div class="card"><div class="card-title"><div><h3>有氧训练 B</h3><small>3 个项目 · 约 50–58 分钟</small></div></div><div class="routine-list"><div class="routine"><span>1｜低冲击有氧<small>低冲击操、踏步、爬楼慢走、骑行或游泳四选一 · 20–25 分钟</small></span></div><div class="routine"><span>2｜骨盆与髋踝控制<small>骨盆中立呼吸、髋部转移、踝背屈、侧向迈步 · 12–15 分钟</small></span></div><div class="routine"><span>3｜肩背稳定<small>墙天使、胸椎旋转、站姿开书式、轻柔手腕活动 · 10–12 分钟</small></span></div></div></div></div></section><section class="section"><div class="card privacy"><strong>以身体反馈为准</strong><p>如果出现手腕疼痛、肿胀、麻木、刺痛、握力下降，或训练后持续疼痛，请暂停诱发症状的动作，并考虑接受专业评估。</p></div></section></section>
 
@@ -201,19 +271,19 @@
 
         <section class="screen" id="page-calendar" data-screen="calendar"><div class="page-title"><div class="eyebrow">日历与复盘</div><h2>每日计划</h2><p>选择日期后，可以查看或安排当天事项，并补充当天复盘。</p></div><section class="section"><div class="grid grid-2"><div class="card calendar-card"><div class="calendar-head"><span class="calendar-month" id="calendarMonth"></span><div class="calendar-controls"><button data-action="prev-month" aria-label="上个月">←</button><button data-action="today" aria-label="回到今天">今</button><button data-action="next-month" aria-label="下个月">→</button></div></div><div class="weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div><div class="calendar-grid" id="calendarGrid"></div></div><div class="card"><div class="card-title"><div><h3 id="selectedDateTitle">今天</h3><small id="selectedDateHint">自动保存</small></div><span class="tag" id="selectedDateRate">0%</span></div><div class="reminder-list" id="dayTaskList"></div><form class="form-row" id="taskForm" style="margin-top:14px"><input class="input" id="taskInput" maxlength="120" placeholder="添加当天事项" aria-label="当天事项" required><button class="btn green" type="submit">添加</button></form><div class="field" style="margin-top:16px"><label for="calendarNotesInput">当天复盘</label><textarea class="textarea" id="calendarNotesInput" placeholder="记录今天的推进、身体感受或明天需要继续的事项"></textarea></div><button class="btn secondary" data-action="save-calendar-notes" style="margin-top:9px">保存当天记录</button></div></div></section></section>
 
-        <section class="screen" id="page-settings" data-screen="settings"><div class="page-title"><div class="eyebrow">数据与隐私</div><h2>设置与备份</h2><p>工作台记录默认只保存在当前浏览器，不会自动同步到其他设备。</p></div><section class="section settings"><div class="card privacy"><strong>隐私说明</strong><p>请勿填写真实姓名、邮箱、电话、地址、证件信息、账号密码，或导师与招聘方的完整个人信息。建议使用“导师 A”“岗位 B”等代称。</p></div><div class="card setting-block"><h3>数据备份</h3><p>导出 JSON 备份后，可以在另一台设备的同一工作台中恢复。</p><div class="setting-actions"><button class="btn green" data-action="export">导出备份</button><label class="btn secondary" style="position:relative;overflow:hidden">导入备份<input id="importInput" type="file" accept="application/json,.json" aria-label="选择备份文件" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div></div><div class="card setting-block"><h3>清除当前设备记录</h3><p>此操作只会清除当前浏览器中的工作台记录，且无法撤销。</p><div class="setting-actions"><button class="btn danger" data-action="reset">清除全部记录</button></div></div></section></section>
+        <section class="screen" id="page-settings" data-screen="settings"><div class="page-title"><div class="eyebrow">数据与隐私</div><h2>设置与备份</h2><p>工作台记录默认只保存在当前浏览器，不会自动同步到其他设备。</p></div><section class="section settings"><div class="card privacy"><strong>隐私说明</strong><p>请勿填写真实姓名、邮箱、电话、地址、证件信息、账号密码，或导师与招聘方的完整个人信息。建议使用“导师 A”“岗位 B”等代称。</p></div><div class="card setting-block"><h3>数据备份</h3><p>导出 JSON 备份后，可以在另一台设备的同一工作台中恢复。</p><div class="setting-actions"><button class="btn green" data-action="export">导出备份</button><label class="btn secondary" style="position:relative;overflow:hidden">导入备份<input id="importInput" type="file" accept="application/json,.json" aria-label="选择备份文件" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div></div><div class="card setting-block"><h3>多端同步（端到端加密）</h3><p>用一个同步码把电脑和手机连起来。服务器只保存加密后的密文，同步码就是密码。</p><div id="syncPanel"></div></div><div class="card setting-block"><h3>清除当前设备记录</h3><p>此操作只会清除当前浏览器中的工作台记录，且无法撤销。</p><div class="setting-actions"><button class="btn danger" data-action="reset">清除全部记录</button></div></div></section></section>
 
-        <p class="footer">Kinetic Life OS · 所有记录仅保存在当前设备</p>
+        <p class="footer">allinone · 记录保存在当前设备；开启多端同步后为端到端加密密文</p>
       </div>
     </main>
   </div>
-  <nav class="mobile-nav" aria-label="移动端导航"><a class="active" href="#home" data-page="home"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10.5V20h14v-9.5"/><path d="M9 20v-6h6v6"/></svg></span>总览</a><a href="#work" data-page="work"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3z"/><path d="M3 7V5h7l2 2"/></svg></span>工作</a><a href="#health" data-page="health"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.8 5.8a5.5 5.5 0 0 0-7.8 0L12 6.9l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.4a5.5 5.5 0 0 0 0-7.8z"/></svg></span>健康</a><a href="#fitness" data-page="fitness"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></span>健身</a><a href="#reminders" data-page="reminders"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></svg></span>提醒</a></nav>
+  <nav class="mobile-nav" aria-label="移动端导航"><a class="active" href="#home" data-page="home"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10.5V20h14v-9.5"/><path d="M9 20v-6h6v6"/></svg></span>总览</a><a href="#work" data-page="work"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3z"/><path d="M3 7V5h7l2 2"/></svg></span>工作</a><a href="#fitness" data-page="fitness"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></span>健身</a><a href="#reminders" data-page="reminders"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></svg></span>提醒</a></nav>
   <div class="toast" id="toast" role="status"></div>
   <script type="application/json" id="legacy-app-script">
   (()=>{
     'use strict';
     const STORE='serene-personal-workspace-v1';
-    const PAGE_NAMES={home:'生活总览',work:'工作与项目',health:'健康记录',fitness:'健身计划',reminders:'今日提醒',milestones:'重要事项',calendar:'每日计划',settings:'设置与备份'};
+    const PAGE_NAMES={home:'生活总览',work:'工作与项目',fitness:'健身计划',reminders:'今日提醒',milestones:'重要事项',calendar:'每日计划',settings:'设置与备份'};
     const pad=n=>String(n).padStart(2,'0');
     const keyOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
     const fromKey=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
@@ -263,7 +333,10 @@
     document.getElementById('focusSeconds')?.remove();renderFocus();renderAll();const initial=PAGE_NAMES[location.hash.slice(1)]?location.hash.slice(1):'home';switchPage(initial,false);
   })();
   </script>
-    <script src="app-v2.js?v=137" defer></script>
+    <script src="app-v2.js?v=155" defer></script>
+    <script src="sync-crypto.js?v=3" defer></script>
+    <script src="sync-client.js?v=3" defer></script>
+    <script src="ai-plan.js?v=4" defer></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
@@ -273,7 +346,7 @@
           refreshing = true;
           window.location.reload();
         });
-        navigator.serviceWorker.register("./service-worker.js?v=109", { scope: "./", updateViaCache: "none" })
+        navigator.serviceWorker.register("./service-worker.js?v=114", { scope: "./", updateViaCache: "none" })
           .then((registration) => registration.update().catch(() => {}))
           .catch(() => {});
       });
