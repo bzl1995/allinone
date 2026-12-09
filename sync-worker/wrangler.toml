@@ -1,0 +1,8 @@
+name = "allinone-sync"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# 在 Cloudflare 控制台创建 KV 命名空间后，把 id 填到这里；或用网页版直接绑定变量名 SYNC
+[[kv_namespaces]]
+binding = "SYNC"
+id = "在这里填你的 KV 命名空间 id"

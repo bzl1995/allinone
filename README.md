@@ -35,6 +35,15 @@ New-NetFirewallRule -DisplayName "allinone 8788" -Direction Inbound -Protocol TC
 
 同步码就是密码：服务器只保存 AES-256-GCM 密文，忘记同步码无法解密云端数据，也无法找回。密钥只在浏览器里用 PBKDF2-SHA256 派生；服务端不接触明文。导出 JSON 不包含同步码和密钥。
 
+### 换用远端同步服务（可选）
+
+同步面板底部的「同步服务器地址」决定密文存到哪里：
+
+- 留空 → 同源 `/api/sync`，即本地 `server.mjs`（电脑开着才可用）；
+- 填自建地址 → 例如部署在 Cloudflare Workers 的版本，手机在 4G 下也能同步，电脑关机不影响。
+
+只填域名即可，程序自动补 `/api/sync`；地址只存在本机 localStorage（键 `allinone.sync.endpoint.v1`），不会写进导出备份。Worker 端代码与部署步骤见 [`sync-worker/`](sync-worker/README.md)。
+
 ## AI 目标拆解
 
 在「设置与备份 → AI 目标拆解」填写 OpenAI 兼容接口：

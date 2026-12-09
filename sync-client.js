@@ -8,6 +8,7 @@
   const RESET_MARKER = `${STORE}:cleared`;
   const CFG_KEY = "allinone.sync.v1";
   const LEDGER_KEY = "allinone.sync.ledger.v1";
+  const ENDPOINT_KEY = "allinone.sync.endpoint.v1";
   const AUTO_INTERVAL = 60_000;
 
   const COLLECTIONS = [
@@ -37,6 +38,33 @@
       return raw ? JSON.parse(raw) : fallback;
     } catch {
       return fallback;
+    }
+  }
+
+  function rawEndpoint() {
+    try {
+      return localStorage.getItem(ENDPOINT_KEY) || "";
+    } catch {
+      return "";
+    }
+  }
+
+  // 留空时走同源 /api/sync（本地 server.mjs）；填了地址则走远端（如 Cloudflare Worker）。
+  // 允许只填域名，自动补 /api/sync 后缀。
+  function syncBase() {
+    const raw = rawEndpoint().trim();
+    if (!raw) return "/api/sync";
+    const base = raw.replace(/\/+$/, "");
+    return /\/api\/sync$/.test(base) ? base : `${base}/api/sync`;
+  }
+
+  function setEndpoint(value) {
+    const next = (value || "").trim();
+    try {
+      if (!next) localStorage.removeItem(ENDPOINT_KEY);
+      else localStorage.setItem(ENDPOINT_KEY, next);
+    } catch {
+      /* 存储不可用时忽略，退回同源 */
     }
   }
 
@@ -273,13 +301,13 @@
   }
 
   async function fetchRemote(code) {
-    const res = await fetch(`/api/sync/${storageId(code)}`, { cache: "no-store" });
+    const res = await fetch(`${syncBase()}/${storageId(code)}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`读取同步数据失败（${res.status}）`);
     return res.json();
   }
 
   async function putRemote(code, baseRev, payload) {
-    const res = await fetch(`/api/sync/${storageId(code)}`, {
+    const res = await fetch(`${syncBase()}/${storageId(code)}`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ baseRev, payload }),
@@ -441,6 +469,18 @@
     });
   }
 
+  function endpointRow() {
+    const current = syncBase();
+    const placeholder = "同步服务器地址（留空则用本机 /api/sync）";
+    return `
+          <div class="sync-row">
+            <input id="syncEndpointInput" class="sync-input" type="text" inputmode="url" autocomplete="off"
+              placeholder="${placeholder}" aria-label="同步服务器地址" value="${esc(rawEndpoint())}" />
+            <button class="btn secondary" type="button" data-sync-action="save-endpoint">保存地址</button>
+          </div>
+          <p class="sync-note">当前使用：<code>${esc(current)}</code>。手机访问静态版时可填自建同步服务地址（如 Cloudflare Worker），留空则只在本机服务下同步。</p>`;
+  }
+
   function renderPanel() {
     const panel = document.getElementById("syncPanel");
     if (!panel) return;
@@ -460,6 +500,7 @@
             <button class="btn secondary" type="button" data-sync-action="join">加入</button>
           </div>
           <p class="sync-note">同步码就是密码：服务器只保存加密后的密文，忘记同步码将无法解密云端数据。加入会替换本机现有记录，建议先导出备份。</p>
+          ${endpointRow()}
         </div>`;
     } else {
       panel.innerHTML = `
@@ -476,6 +517,7 @@
           </div>
           <div id="syncStatus" class="sync-status"></div>
           <p class="sync-note">服务器只保存密文；电脑和手机每 60 秒自动合并一次。同步码等于密码，不要发给别人。</p>
+          ${endpointRow()}
         </div>`;
     }
     renderStatusOnly();
@@ -516,6 +558,11 @@
       renderPanel();
     } else if (action === "disable") {
       if (window.confirm("关闭后本机数据保留，但不再和其他设备同步。")) disableSync();
+    } else if (action === "save-endpoint") {
+      const input = document.getElementById("syncEndpointInput");
+      setEndpoint(input?.value || "");
+      renderPanel();
+      toast("同步服务器已更新：" + syncBase());
     } else if (action === "copy") {
       const cfg = getConfig();
       if (cfg) {
