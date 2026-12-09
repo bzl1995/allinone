@@ -300,18 +300,35 @@
     return cryptoApi.syncStorageId(code);
   }
 
+  // 网络差时 fetch 可能长时间挂起，不设超时会让 syncing 一直为真，后续同步全被跳过
+  function fetchWithTimeout(url, options, timeoutMs = 15000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+  }
+
   async function fetchRemote(code) {
-    const res = await fetch(`${syncBase()}/${storageId(code)}`, { cache: "no-store" });
+    let res;
+    try {
+      res = await fetchWithTimeout(`${syncBase()}/${storageId(code)}`, { cache: "no-store" });
+    } catch (err) {
+      throw new Error(err?.name === "AbortError" ? "同步请求超时，请检查网络或同步服务地址" : "无法连接同步服务，请检查地址或网络");
+    }
     if (!res.ok) throw new Error(`读取同步数据失败（${res.status}）`);
     return res.json();
   }
 
   async function putRemote(code, baseRev, payload) {
-    const res = await fetch(`${syncBase()}/${storageId(code)}`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ baseRev, payload }),
-    });
+    let res;
+    try {
+      res = await fetchWithTimeout(`${syncBase()}/${storageId(code)}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ baseRev, payload }),
+      });
+    } catch (err) {
+      throw new Error(err?.name === "AbortError" ? "同步请求超时，请检查网络或同步服务地址" : "无法连接同步服务，请检查地址或网络");
+    }
     if (res.status === 409) {
       const data = await res.json().catch(() => ({}));
       const err = new Error("版本冲突");
