@@ -3924,20 +3924,56 @@
     `;
   }
 
+  const FITNESS_WEEKLY_TARGETS = [
+    { key: "cardio", label: ["有氧", "Cardio"], target: 150 },
+    { key: "strength", label: ["无氧", "Strength"], target: 45 },
+    { key: "stretch", label: ["拉伸", "Stretch"], target: 60 }
+  ];
+
+  function minuteRange(text) {
+    const match = String(text).match(/(\d+)\s*(?:[–\-~～至]\s*(\d+))?\s*分钟/);
+    if (!match) return 0;
+    const low = Number(match[1]);
+    const high = match[2] ? Number(match[2]) : low;
+    return (low + high) / 2;
+  }
+
+  function workoutMinutesByType(plan) {
+    const totals = { cardio: 0, strength: 0, stretch: 0 };
+    (plan.items || []).forEach(([, title, detail]) => {
+      const minutes = minuteRange(`${title} ${detail}`);
+      if (!minutes) return;
+      if (/有氧|走动|散步/.test(`${title} ${detail}`)) totals.cardio += minutes;
+      else totals.stretch += minutes;
+    });
+    if (/力量/.test(plan.title) && totals.strength === 0) totals.strength = 35;
+    if (/有氧/.test(plan.title) && totals.cardio === 0) totals.cardio = 25;
+    return totals;
+  }
+
+  function weeklyWorkoutMinutes(week) {
+    return week.reduce((totals, key) => {
+      if (!state.days[key]?.fitness) return totals;
+      const minutes = workoutMinutesByType(planFor(key));
+      totals.cardio += minutes.cardio;
+      totals.strength += minutes.strength;
+      totals.stretch += minutes.stretch;
+      return totals;
+    }, { cardio: 0, strength: 0, stretch: 0 });
+  }
+
   function renderFitness() {
     const week = weekKeys(fromKey(selectedFitnessDate));
-    const trainingDays = week.filter((key) => TRAINING_WEEKDAYS.includes(fromKey(key).getDay()));
-    const completed = trainingDays.filter((key) => state.days[key]?.fitness).length;
-    const weekProgress = trainingDays.length ? Math.round((completed / trainingDays.length) * 100) : 0;
-    const perfectWeeks = perfectWeekCount();
-    const streak = trainingStreak();
+    const weeklyMinutes = weeklyWorkoutMinutes(week);
     document.getElementById("fitnessWeeklySummary").innerHTML = `
-      <div class="fitness-summary-head"><div><h3>${uiText("本周运动概况", "This week's workout summary")}</h3><small>${esc(dayText(week[0]))} — ${esc(dayText(week[week.length - 1]))}</small></div><span class="tag ${completed === trainingDays.length ? "green" : ""}">${completed === trainingDays.length ? uiText("本周已完成", "Week completed") : uiText("进行中", "In progress")}</span></div>
-      <div class="fitness-summary-stats">
-        <div class="fitness-summary-stat"><span>${uiText("已完成运动日", "Completed workout days")}</span><strong>${completed} ${uiText("天", "days")}</strong><small>${uiText("本周训练记录", "This week's workout records")}</small></div>
-        <div class="fitness-summary-stat"><span>${uiText("完美周", "Perfect weeks")}</span><strong>${perfectWeeks} ${uiText("周", "weeks")}</strong><small>${uiText("每天完成运动计划", "Workout plan completed every day")}</small></div>
-        <div class="fitness-summary-stat"><span>${uiText("本周计划进度", "This week's plan progress")}</span><strong>${weekProgress}%</strong><small>${completed} / ${trainingDays.length} ${uiText("个训练日", "training days")}</small></div>
-        <div class="fitness-summary-stat"><span>${uiText("连续完成天数", "Consecutive days")}</span><strong>${streak} ${uiText("天", "days")}</strong><small>${uiText("按训练计划完成记录连续计算", "Counted from workout-plan completion records")}</small></div>
+      <div class="fitness-summary-head"><div><h3>${uiText("本周运动概况", "This week's workout summary")}</h3><small>${esc(dayText(week[0]))} — ${esc(dayText(week[week.length - 1]))}</small></div></div>
+      <p class="fitness-goal-suggestion">${uiText("建议：有氧 150 分钟 · 无氧 45 分钟 · 拉伸 60 分钟", "Suggested: 150 min cardio · 45 min strength · 60 min stretching")}</p>
+      <div class="fitness-goal-list">
+        ${FITNESS_WEEKLY_TARGETS.map(({ key, label, target }) => {
+          const minutes = Math.round(weeklyMinutes[key]);
+          const percent = Math.min(100, Math.round((minutes / target) * 100));
+          return `<div class="fitness-goal" data-goal="${key}"><div class="fitness-goal-head"><span>${uiText(label[0], label[1])}</span><strong>${minutes} / ${target} <small>${uiText("分钟", "min")}</small></strong></div><div class="fitness-goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${minutes}" aria-label="${uiText(label[0], label[1])} ${target} ${uiText("分钟", "minutes")}"><i style="width:${percent}%"></i></div></div>`;
+        }).join("")}
       </div>
     `;
     renderFitnessCalendar();

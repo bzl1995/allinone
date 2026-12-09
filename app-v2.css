@@ -750,6 +750,16 @@ input[type="range"] { width: 100%; accent-color: var(--green); }
 .fitness-summary-stat { min-width: 0; padding: 14px 12px; border-radius: 14px; background: var(--surface-soft); }
 .fitness-summary-stat span, .fitness-summary-stat small { display: block; color: var(--muted); font-size: var(--text-sm); }
 .fitness-summary-stat strong { display: block; margin: 8px 0 4px; font-size: var(--text-lg); letter-spacing: -0.04em; }
+.fitness-goal-suggestion { margin: 14px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.6; }
+.fitness-goal-list { display: grid; gap: 13px; margin-top: 14px; }
+.fitness-goal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.fitness-goal-head span { color: var(--muted); font-size: var(--text-sm); }
+.fitness-goal-head strong { font-size: var(--text-base); font-weight: var(--weight-medium); }
+.fitness-goal-head strong small { color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-normal); }
+.fitness-goal-bar { height: 8px; margin-top: 7px; border-radius: 999px; background: var(--surface-soft); overflow: hidden; }
+.fitness-goal-bar i { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width 0.3s ease; }
+.fitness-goal[data-goal="strength"] .fitness-goal-bar i { background: var(--blue); }
+.fitness-goal[data-goal="stretch"] .fitness-goal-bar i { background: var(--gold); }
 
 .calendar-stack { display: grid; gap: 16px; }
 .calendar-overview-card { padding: 24px; }
