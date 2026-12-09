@@ -97,33 +97,29 @@ function readBody(req) {
 
 const AI_TIMEOUT_MS = 90_000;
 
+// AI 接口只在后台配置：优先读环境变量，否则读 .data/ai-config.json。前端不提供任何写入入口。
 function readAiConfig() {
   try {
     const data = JSON.parse(readFileSync(AI_CONFIG_PATH, "utf8"));
     return {
-      baseUrl: typeof data.baseUrl === "string" ? data.baseUrl : "",
-      apiKey: typeof data.apiKey === "string" ? data.apiKey : "",
-      model: typeof data.model === "string" ? data.model : "",
+      baseUrl: process.env.ALLINONE_AI_BASE_URL || (typeof data.baseUrl === "string" ? data.baseUrl : ""),
+      apiKey: process.env.ALLINONE_AI_API_KEY || (typeof data.apiKey === "string" ? data.apiKey : ""),
+      model: process.env.ALLINONE_AI_MODEL || (typeof data.model === "string" ? data.model : ""),
     };
   } catch (err) {
-    if (err?.code === "ENOENT") return { baseUrl: "", apiKey: "", model: "" };
-    return { baseUrl: "", apiKey: "", model: "" };
+    return {
+      baseUrl: process.env.ALLINONE_AI_BASE_URL || "",
+      apiKey: process.env.ALLINONE_AI_API_KEY || "",
+      model: process.env.ALLINONE_AI_MODEL || "",
+    };
   }
-}
-
-function writeAiConfig(config) {
-  const tmp = AI_CONFIG_PATH + ".tmp-" + process.pid + "-" + Date.now();
-  writeFileSync(tmp, JSON.stringify(config, null, 2), "utf8");
-  renameSync(tmp, AI_CONFIG_PATH);
 }
 
 function aiStatus() {
   const cfg = readAiConfig();
   return {
     configured: Boolean(cfg.baseUrl && cfg.apiKey && cfg.model),
-    baseUrl: cfg.baseUrl,
     model: cfg.model,
-    hasKey: Boolean(cfg.apiKey),
   };
 }
 
@@ -330,20 +326,11 @@ async function handleAi(req, res, action) {
   } catch (err) {
     return json(res, err?.status || 400, { error: "请求体不是 JSON" });
   }
-  if (action === "config") {
-    const current = readAiConfig();
-    const baseUrl = cleanText(body?.baseUrl, 500);
-    const model = cleanText(body?.model, 120);
-    const apiKey = typeof body?.apiKey === "string" && body.apiKey.trim() ? body.apiKey.trim() : current.apiKey;
-    if (!/^https?:\/\/[^\s]+$/i.test(baseUrl)) return json(res, 400, { error: "接口地址需要以 http:// 或 https:// 开头" });
-    if (!model) return json(res, 400, { error: "请填写模型名称" });
-    if (!apiKey) return json(res, 400, { error: "请填写 API Key" });
-    writeAiConfig({ baseUrl, model, apiKey });
-    return json(res, 200, aiStatus());
-  }
+  // AI 接口配置只允许在后台（环境变量或 .data/ai-config.json）完成，不开放前端写入。
+  if (action === "config") return json(res, 404, { error: "AI 配置只在后台设置" });
   if (action === "clarify" || action === "plan") {
     const cfg = readAiConfig();
-    if (!cfg.baseUrl || !cfg.apiKey || !cfg.model) return json(res, 400, { error: "还没有配置 AI 接口，请先在设置里填写" });
+    if (!cfg.baseUrl || !cfg.apiKey || !cfg.model) return json(res, 400, { error: "后台还没有配置 AI 接口，请联系维护者在服务器端填写 .data/ai-config.json" });
     const goal = cleanText(body?.goal, 500);
     if (goal.length < 2) return json(res, 400, { error: "请先写下目标" });
     const area = cleanText(body?.area, 60);

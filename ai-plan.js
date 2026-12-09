@@ -81,73 +81,11 @@
     return data;
   }
 
-  /* ---------- 设置页配置卡片 ---------- */
-
-  function renderConfigPanel() {
-    const panel = document.getElementById("aiSettings");
-    if (!panel) return;
-    // 静态部署（GitHub Pages）没有 /api/ai 后端，不显示这张只会失败的配置卡。
-    if (!configStatus) {
-      panel.hidden = true;
-      panel.innerHTML = "";
-      return;
-    }
-    panel.hidden = false;
-    const status = configStatus;
-    const configuredLine = status?.configured
-      ? `<p class="ai-config-ok">已配置：<strong>${esc(status.model)}</strong> · ${esc(status.baseUrl)}</p>`
-      : `<p class="ai-config-warn">还没有配置。拆解功能需要先填写接口地址、API Key 和模型名。</p>`;
-    panel.innerHTML = `
-      <h3>AI 目标拆解</h3>
-      <p>填一个 OpenAI 兼容接口（任何支持 /chat/completions 的中转都可以）。密钥只保存在本机服务器，不进入浏览器数据，也不会导出。</p>
-      ${configuredLine}
-      <div class="ai-config-form">
-        <label class="field"><span>接口地址（BASE_URL）</span><input class="input" id="aiBaseUrl" type="url" autocomplete="off" placeholder="https://example.com/v1" value="${esc(status?.baseUrl || "")}" /></label>
-        <label class="field"><span>模型名称</span><input class="input" id="aiModel" type="text" autocomplete="off" placeholder="例如 gpt-4o-mini / deepseek-chat" value="${esc(status?.model || "")}" /></label>
-        <label class="field"><span>API Key</span><input class="input" id="aiApiKey" type="password" autocomplete="off" placeholder="${status?.hasKey ? "已保存，留空则不修改" : "粘贴你的 API Key"}" /></label>
-        <div class="ai-config-actions">
-          <button class="btn green" type="button" data-ai-action="save-config">保存配置</button>
-          <span class="ai-config-status" id="aiConfigStatus" role="status"></span>
-        </div>
-        <p class="ai-config-note">接口地址填到 /v1 即可，服务端会自动补 /chat/completions；如果地址本身以 /chat/completions 结尾则直接使用。密钥写入服务器目录 .data/ai-config.json。</p>
-      </div>`;
-  }
-
   async function loadStatus() {
     try {
       configStatus = await api("/api/ai/status");
     } catch {
       configStatus = null;
-    }
-    renderConfigPanel();
-  }
-
-  async function saveConfig(button) {
-    const statusNode = document.getElementById("aiConfigStatus");
-    const baseUrl = document.getElementById("aiBaseUrl")?.value.trim() || "";
-    const model = document.getElementById("aiModel")?.value.trim() || "";
-    const apiKey = document.getElementById("aiApiKey")?.value.trim() || "";
-    button.disabled = true;
-    if (statusNode) {
-      statusNode.textContent = "正在保存…";
-      statusNode.className = "ai-config-status";
-    }
-    try {
-      configStatus = await api("/api/ai/config", { method: "POST", body: JSON.stringify({ baseUrl, model, apiKey }) });
-      renderConfigPanel();
-      const nextStatus = document.getElementById("aiConfigStatus");
-      if (nextStatus) {
-        nextStatus.textContent = "已保存";
-        nextStatus.className = "ai-config-status ok";
-      }
-    } catch (err) {
-      const node = document.getElementById("aiConfigStatus");
-      if (node) {
-        node.textContent = err.message;
-        node.className = "ai-config-status danger";
-      }
-    } finally {
-      button.disabled = false;
     }
   }
 
@@ -211,7 +149,7 @@
     if (!configStatus?.configured) {
       body.innerHTML = `
         <div class="ai-plan-empty">
-          <p>还没有配置 AI 接口。请在服务器端配置文件 .data/ai-config.json 里填写接口地址、API Key 和模型名，保存后刷新页面即可使用。</p>
+          <p>AI 拆解接口由后台统一配置，前台不需要也不能填写。当前后台还没有配置接口，请联系维护者在服务器端 .data/ai-config.json 或环境变量里设置接口地址、API Key 和模型名。</p>
           <div class="ai-form-actions">
             <button class="btn secondary" type="button" data-ai-action="close">关闭</button>
           </div>
@@ -573,10 +511,6 @@
     if (!button) return;
     const action = button.dataset.aiAction;
     if (action === "close") closeModal();
-    else if (action === "go-settings") {
-      closeModal();
-      location.hash = "#settings";
-    } else if (action === "save-config") await saveConfig(button);
     else if (action === "clarify") await requestClarify();
     else if (action === "generate") await generate(false);
     else if (action === "generate-skip") await generate(true);
@@ -590,7 +524,6 @@
   });
 
   function boot() {
-    renderConfigPanel();
     loadStatus();
   }
 
