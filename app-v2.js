@@ -1003,13 +1003,17 @@
     return { title, subtitle, items: items.map(([name, detail], index) => [String(index + 1), name, detail]) };
   }
 
+  const strengthPlanItems = [["深蹲", "10 分钟"], ["俯卧撑", "10 分钟"], ["靠墙静蹲", "5 分钟"], ["弓步蹲", "6 分钟"], ["引体向上", "5 分钟"], ["平板支撑", "5 分钟"], ["握力器", "4 分钟"]];
+  const cardioPlanItems = [["跳绳", "15 分钟"], ["快走", "30 分钟"], ["慢跑", "20 分钟"], ["爬楼", "10 分钟"], ["游泳", "30 分钟"]];
+  const stretchPlanItems = [["肩颈拉伸", "10 分钟"], ["胸背拉伸", "10 分钟"], ["髋腿拉伸", "15 分钟"], ["全身放松", "15 分钟"]];
+
   const workoutPlans = {
-    1: fitnessPlan("力量日", "可自由搭配力量与有氧项目", [["深蹲", "15 分钟"], ["俯卧撑", "10 分钟"], ["靠墙静蹲", "5 分钟"], ["平板支撑", "5 分钟"]]),
-    2: fitnessPlan("有氧日", "可自由搭配有氧与拉伸项目", [["快走", "30 分钟"]]),
-    3: fitnessPlan("拉伸日", "以放松和恢复为主", [["全身放松", "20 分钟"]]),
-    4: fitnessPlan("力量日", "可自由搭配力量与有氧项目", [["弓步蹲", "10 分钟"], ["引体向上", "10 分钟"], ["握力器", "5 分钟"], ["平板支撑", "5 分钟"]]),
-    5: fitnessPlan("有氧日", "可自由搭配有氧与拉伸项目", [["跳绳", "15 分钟"], ["慢跑", "15 分钟"]]),
-    6: fitnessPlan("拉伸日", "以放松和恢复为主", [["肩颈拉伸", "10 分钟"], ["髋腿拉伸", "10 分钟"]]),
+    1: fitnessPlan("力量日", "从力量项目中选择今天要练的内容", strengthPlanItems),
+    2: fitnessPlan("有氧日", "从有氧项目中选择今天要练的内容", cardioPlanItems),
+    3: fitnessPlan("拉伸日", "从拉伸项目中选择今天要练的内容", stretchPlanItems),
+    4: fitnessPlan("力量日", "从力量项目中选择今天要练的内容", strengthPlanItems),
+    5: fitnessPlan("有氧日", "从有氧项目中选择今天要练的内容", cardioPlanItems),
+    6: fitnessPlan("拉伸日", "从拉伸项目中选择今天要练的内容", stretchPlanItems),
     0: fitnessPlan("休息日", "走满 7000 步，充分恢复", [["步行", "7000 步"]])
   };
 
@@ -3721,8 +3725,9 @@
       const match = String(item?.[2] || "").match(/(\d+)\s*步/);
       return total + (match ? Number(match[1]) || 0 : 0);
     }, 0);
-    if (min > 0 && steps > 0) return uiText(`${count} 个项目 · 约 ${min}–${max} 分钟 · ${steps} 步`, `${count} exercises · about ${min}–${max} minutes · ${steps} steps`);
-    if (min > 0) return currentLanguage === "en" ? `${count} exercises · about ${min}–${max} minutes` : `${count} 个项目 · 约 ${min}–${max} 分钟`;
+    const minuteText = min === max ? `${min}` : `${min}–${max}`;
+    if (min > 0 && steps > 0) return uiText(`${count} 个项目 · 约 ${minuteText} 分钟 · ${steps} 步`, `${count} exercises · about ${minuteText} minutes · ${steps} steps`);
+    if (min > 0) return currentLanguage === "en" ? `${count} exercises · about ${minuteText} minutes` : `${count} 个项目 · 约 ${minuteText} 分钟`;
     if (steps > 0) return uiText(`${count} 个项目 · ${steps} 步`, `${count} exercises · ${steps} steps`);
     return uiText(`${count} 个项目 · 按计划完成`, `${count} exercises · follow the plan`);
   }
@@ -3747,11 +3752,32 @@
     return match ? match[1] : "";
   }
 
-  function fitnessExerciseOptionsMarkup(selected) {
-    const known = FITNESS_EXERCISE_GROUPS.some((group) => group.options.includes(selected));
-    const groups = FITNESS_EXERCISE_GROUPS.map((group) => `<optgroup label="${uiText(group.label[0], group.label[1])}">${group.options.map((name) => `<option value="${esc(name)}"${name === selected ? " selected" : ""}>${esc(name)}</option>`).join("")}</optgroup>`).join("");
-    const fallback = selected && !known ? `<option value="${esc(selected)}" selected>${esc(selected)}</option>` : "";
-    return `<option value="">${uiText("选择项目", "Choose exercise")}</option>${fallback}${groups}`;
+  function fitnessCategoryZh(key) {
+    const group = FITNESS_EXERCISE_GROUPS.find((item) => item.key === key);
+    return group ? group.label[0] : "";
+  }
+
+  function fitnessItemCategory(name, detail) {
+    const text = String(detail || "");
+    if (/力量/.test(text)) return "strength";
+    if (/有氧/.test(text)) return "cardio";
+    if (/拉伸/.test(text)) return "stretch";
+    return fitnessExerciseCategory(name);
+  }
+
+  function fitnessPlanCategory(title) {
+    if (/有氧/.test(title)) return "cardio";
+    if (/拉伸/.test(title)) return "stretch";
+    return "strength";
+  }
+
+  function defaultExerciseDetail(name) {
+    const found = [...strengthPlanItems, ...cardioPlanItems, ...stretchPlanItems].find(([itemName]) => itemName === name);
+    return found ? found[1] : "";
+  }
+
+  function fitnessExerciseDatalistMarkup(key) {
+    return `<datalist id="fitness-exercise-options-${esc(key)}">${FITNESS_EXERCISE_GROUPS.map((group) => group.options.map((name) => `<option value="${esc(name)}"></option>`).join("")).join("")}</datalist>`;
   }
 
   function syncWorkoutDraftFromForm(form) {
@@ -3759,14 +3785,15 @@
     if (!key) return null;
     const draft = workoutDraftFor(key);
     draft.title = form.elements["workout-title"]?.value.trim() || "";
-    draft.items = [...form.querySelectorAll(".workout-edit-row")].map((row, index) => {
-      const minutes = row.querySelector("[data-workout-minutes]")?.value.trim() || "";
-      return [
-        String(index + 1),
-        row.querySelector("[data-workout-name]")?.value.trim() || "",
-        minutes ? `${minutes} 分钟` : ""
-      ];
-    });
+    draft.items = [...form.querySelectorAll(".workout-edit-row")]
+      .filter((row) => row.querySelector("[data-workout-include]")?.checked)
+      .map((row, index) => {
+        const minutes = row.querySelector("[data-workout-minutes]")?.value.trim() || "";
+        const name = row.querySelector("[data-workout-name]")?.value.trim() || "";
+        const category = row.querySelector("[data-workout-category]")?.value || "";
+        const label = fitnessCategoryZh(category);
+        return [String(index + 1), name, minutes ? `${minutes} 分钟${label ? ` · ${label}` : ""}` : ""];
+      });
     const steps = Number(form.elements["workout-steps"]?.value) || 0;
     if (steps > 0) draft.items.push([String(draft.items.length + 1), "步行", `${steps} 步`]);
     return draft;
@@ -3779,9 +3806,17 @@
     const stepItem = draft.items.find(isStepWorkoutItem);
     const stepValue = stepItem ? (String(stepItem[2]).match(/(\d+)\s*步/) || [])[1] || "" : "";
     const exerciseItems = draft.items.filter((item) => !isStepWorkoutItem(item));
+    const fallbackCategory = fitnessPlanCategory(plan.title);
+    const catalogGroup = /休息/.test(plan.title) ? null : FITNESS_EXERCISE_GROUPS.find((group) => group.key === fallbackCategory);
+    const existingNames = new Set(exerciseItems.map((item) => item[1]));
+    const extraNames = catalogGroup ? catalogGroup.options.filter((name) => !existingNames.has(name)) : [];
+    const editorRows = [
+      ...exerciseItems.map((item, draftIndex) => ({ item, included: true, draftIndex })),
+      ...extraNames.map((name) => ({ item: [String(exerciseItems.length + extraNames.indexOf(name) + 1), name, defaultExerciseDetail(name)], included: false, draftIndex: "" }))
+    ];
     const helper = currentLanguage === "en"
-      ? `Pick exercises and set minutes for each. Changes apply from ${dayText(key)} to this day and all future ${weekdayLabel} sessions; past dates stay unchanged.`
-      : `从列表选择运动并填写分钟数。修改将从 ${dayText(key)} 起，应用于当天及以后所有${weekdayLabel}；过去日期保持原样。`;
+      ? `Type or pick an exercise, choose its category, and set minutes. Changes apply from ${dayText(key)} to this day and all future ${weekdayLabel} sessions; past dates stay unchanged.`
+      : `可直接输入或从列表选择运动，设置分类和分钟数。修改将从 ${dayText(key)} 起，应用于当天及以后所有${weekdayLabel}；过去日期保持原样。`;
     return `
       <form class="workout-editor" data-workout-editor="${key}">
         <div class="workout-edit-meta">
@@ -3789,15 +3824,20 @@
           <label class="field"><span>简要说明</span><output class="inline-input workout-subtitle-output" data-workout-summary>${esc(workoutSummaryFromItems(draft.items))}</output></label>
         </div>
         <div class="workout-edit-list">
-          ${exerciseItems.length ? exerciseItems.map(([, title, detail], index) => `
-            <div class="workout-edit-row" draggable="true" data-workout-row-index="${index}">
-              <span class="workout-edit-index" title="拖动调整顺序" aria-label="拖动调整顺序">${index + 1}</span>
-              <label class="field"><span class="sr-only">运动项目</span><select class="select" data-workout-name="${index}" required>${fitnessExerciseOptionsMarkup(title)}</select></label>
-              <label class="field workout-edit-minutes"><span class="sr-only">运动分钟数</span><input class="inline-input" type="number" min="0" max="600" step="1" inputmode="numeric" data-workout-minutes="${index}" value="${workoutMinutesValue(detail)}" placeholder="0" /><span class="workout-edit-unit">${uiText("分钟", "min")}</span></label>
-              <button class="mini-btn danger workout-row-remove" type="button" data-action="delete-workout-item" data-workout-date="${key}" data-workout-index="${index}" aria-label="删除运动项目">×</button>
-            </div>
-          `).join("") : '<div class="empty-state">还没有运动项目，点下方按钮添加。</div>'}
+          ${editorRows.length ? editorRows.map(({ item: [, title, detail], included, draftIndex }, index) => {
+            const category = fitnessItemCategory(title, detail) || fallbackCategory;
+            return `
+              <div class="workout-edit-row" draggable="${included}" data-workout-row-index="${index}" data-workout-draft-index="${draftIndex}">
+                <label class="workout-edit-include" title="${uiText("纳入当天安排", "Include today")}"><input class="check" type="checkbox" data-workout-include="${index}" ${included ? "checked" : ""} aria-label="${uiText("纳入当天安排", "Include today")}" /></label>
+                <label class="field"><span class="sr-only">运动项目</span><input class="inline-input" data-workout-name="${index}" list="fitness-exercise-options-${esc(key)}" maxlength="60" value="${esc(title)}" placeholder="${uiText("选择或输入项目", "Pick or type exercise")}" required /></label>
+                <label class="field"><span class="sr-only">运动分类</span><select class="select" data-workout-category="${index}">${FITNESS_EXERCISE_GROUPS.map((group) => `<option value="${group.key}"${group.key === category ? " selected" : ""}>${uiText(group.label[0], group.label[1])}</option>`).join("")}</select></label>
+                <label class="field workout-edit-minutes"><span class="sr-only">运动分钟数</span><input class="inline-input" type="number" min="0" max="600" step="1" inputmode="numeric" data-workout-minutes="${index}" value="${workoutMinutesValue(detail)}" placeholder="0" /><span class="workout-edit-unit">${uiText("分钟", "min")}</span></label>
+                ${included ? `<button class="mini-btn danger workout-row-remove" type="button" data-action="delete-workout-item" data-workout-date="${key}" data-workout-draft-index="${draftIndex}" aria-label="删除运动项目">×</button>` : '<span class="workout-row-remove-placeholder"></span>'}
+              </div>
+            `;
+          }).join("") : '<div class="empty-state">还没有运动项目，点下方按钮添加。</div>'}
         </div>
+        ${fitnessExerciseDatalistMarkup(key)}
         <button class="btn secondary workout-add-item" type="button" data-action="add-workout-item" data-workout-date="${key}">＋ ${uiText("添加运动项目", "Add exercise")}</button>
         <label class="field workout-steps-field"><span>${uiText("步行目标（步，可选）", "Step target (optional)")}</span><input class="inline-input" type="number" min="0" max="100000" step="500" inputmode="numeric" name="workout-steps" value="${esc(stepValue)}" placeholder="${uiText("例如 7000", "e.g. 7000")}" /></label>
         <div class="workout-edit-actions"><button class="btn green" type="submit">${uiText("保存安排", "Save plan")}</button><button class="btn secondary" type="button" data-action="cancel-workout-edit">${uiText("取消", "Cancel")}</button></div>
@@ -3929,7 +3969,7 @@
   function workoutMinutesByType(plan) {
     const totals = { cardio: 0, strength: 0, stretch: 0 };
     (plan.items || []).forEach(([, title, detail]) => {
-      const category = fitnessExerciseCategory(title);
+      const category = fitnessItemCategory(title, detail);
       const minutes = minuteRange(detail);
       if (category && minutes) totals[category] += minutes;
     });
@@ -4848,13 +4888,17 @@
       if (action === "add-workout-item") {
         draft.items.push([String(draft.items.length + 1), "", ""]);
       } else {
-        const index = Number(actionButton.dataset.workoutIndex);
+        const rawIndex = actionButton.dataset.workoutDraftIndex;
+        const index = rawIndex ? Number(rawIndex) : NaN;
         if (Number.isInteger(index) && index >= 0) draft.items.splice(index, 1);
       }
       draft.items = normalizeWorkoutPlanItems([...draft.items, ...stepItems]);
       renderFitness();
       renderCalendar();
-      requestAnimationFrame(() => document.querySelector(`[data-workout-editor="${key}"] [data-workout-name="${action === "add-workout-item" ? draft.items.length - 1 : Math.max(0, Number(actionButton.dataset.workoutIndex) - 1)}"]`)?.focus());
+      requestAnimationFrame(() => {
+        const rows = document.querySelectorAll(`[data-workout-editor="${key}"] .workout-edit-row`);
+        rows[rows.length - 1]?.querySelector("[data-workout-name]")?.focus();
+      });
       return;
     }
     if (action === "toggle-routine-edit") {
@@ -5516,7 +5560,8 @@
     const row = event.target.closest?.("[data-workout-row-index]");
     const form = row?.closest("[data-workout-editor]");
     if (!row || !form) return;
-    const index = Number(row.dataset.workoutRowIndex);
+    if (!row.dataset.workoutDraftIndex) return;
+    const index = Number(row.dataset.workoutDraftIndex);
     if (!Number.isInteger(index)) return;
     syncWorkoutDraftFromForm(form);
     workoutDragState = { key: form.dataset.workoutEditor, index };
@@ -5598,7 +5643,8 @@
     if (!row || !form || !workoutDragState || form.dataset.workoutEditor !== workoutDragState.key) return;
     event.preventDefault();
     const fromIndex = workoutDragState.index;
-    const targetIndex = Number(row.dataset.workoutRowIndex);
+    if (!row.dataset.workoutDraftIndex) return;
+    const targetIndex = Number(row.dataset.workoutDraftIndex);
     const draft = syncWorkoutDraftFromForm(form);
     workoutDragState = null;
     document.querySelectorAll(".workout-edit-row.is-drag-over, .workout-edit-row.is-dragging").forEach((item) => item.classList.remove("is-drag-over", "is-dragging"));
@@ -5677,7 +5723,7 @@
       return;
     }
     const workoutForm = target.closest?.("[data-workout-editor]");
-    if (workoutForm && (target.matches('[name="workout-title"], [data-workout-name], [data-workout-minutes], [name="workout-steps"]'))) {
+    if (workoutForm && (target.matches('[name="workout-title"], [data-workout-name], [data-workout-category], [data-workout-minutes], [data-workout-include], [name="workout-steps"]'))) {
       const draft = syncWorkoutDraftFromForm(workoutForm);
       const summary = workoutForm.querySelector("[data-workout-summary]");
       if (summary) summary.textContent = workoutSummaryFromItems(draft.items);
