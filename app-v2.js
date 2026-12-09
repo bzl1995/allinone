@@ -681,7 +681,7 @@
                 </article>
               </div>
               <article class="card progress-overview-card">
-                <div class="card-head"><div><h3>进度概览</h3><small>工作推进与年度方向</small></div><div class="card-head-actions"><button class="edit-btn" data-action="toggle-goal-edit">编辑</button></div></div>
+                <div class="card-head"><div><h3>进度概览</h3><small>工作推进与年度方向</small></div><div class="card-head-actions"><button class="text-btn" data-action="ai-plan">AI 拆分</button><button class="edit-btn" data-action="toggle-goal-edit">编辑</button></div></div>
                 <div class="goal-divider"><strong>年度目标</strong></div>
                 <div id="homeGoals" tabindex="0" aria-label="年度目标列表"></div>
               </article>
@@ -692,7 +692,7 @@
             <div class="page-heading"><h2 data-i18n-key="项目推进">项目推进</h2><p data-i18n-key="管理工作与长期项目，记录每一次推进，并随时回看完整历史。">管理工作与长期项目，记录每一次推进，并随时回看完整历史。</p></div>
             <section class="section"><article class="card"><div class="card-head"><div><h3>项目总进度</h3><small>${uiText("与下方项目状态和进度实时同步", "Synced with project status and progress below")}</small></div></div><div class="project-overview" id="projectOverview"></div></article></section>
             <section class="section project-list-section">
-              <div class="section-head project-section-head"><div><h3>正在推进</h3><p>状态、进度和下一步会自动保存。</p></div><div class="project-section-actions"><label class="project-filter"><span>状态</span><select class="select" id="projectStatusFilter" aria-label="按状态筛选项目"><option value="all">全部状态</option></select></label><label class="project-filter"><span>领域</span><select class="select" id="projectAreaFilter" aria-label="按领域筛选项目"><option value="all">全部领域</option></select></label><button class="btn green" data-action="add-project">＋ 新项目</button></div></div>
+              <div class="section-head project-section-head"><div><h3>正在推进</h3><p>状态、进度和下一步会自动保存。</p></div><div class="project-section-actions"><label class="project-filter"><span>状态</span><select class="select" id="projectStatusFilter" aria-label="按状态筛选项目"><option value="all">全部状态</option></select></label><label class="project-filter"><span>领域</span><select class="select" id="projectAreaFilter" aria-label="按领域筛选项目"><option value="all">全部领域</option></select></label><button class="btn secondary" data-action="ai-plan">AI 拆分</button><button class="btn green" data-action="add-project">＋ 新项目</button></div></div>
               <div class="project-area-tools"><button class="text-btn" type="button" data-action="manage-project-areas">管理领域</button></div>
               <div class="project-list" id="projectList"></div>
             </section>
@@ -815,7 +815,6 @@
               <article class="card settings-card"><h3>数据备份</h3><p>同步负责多端一致，备份负责误操作恢复。可随时导出 JSON 冷备份；导入会先保存一份本机快照，再用备份替换本机记录。</p><div class="settings-actions"><button class="btn green" data-action="export">导出备份</button><label class="btn secondary file-btn">导入备份<input id="importInput" type="file" accept="application/json,.json" aria-label="选择备份文件" /></label><span id="backupRecoverySlot"></span></div></article>
               <article class="card settings-card" id="autoBackupSettings" data-no-translate="true"></article>
               <article class="card settings-card" id="syncPanel" data-no-translate="true"></article>
-              <article class="card settings-card" id="aiSettings" data-no-translate="true"></article>
               <article class="card settings-card"><h3>清除当前设备记录</h3><p>此操作会清除当前浏览器中的工作台记录，且无法撤销。</p><div class="settings-actions"><button class="btn danger" data-action="reset">清除全部记录</button></div></article>
               <article class="card settings-card"><h3 data-i18n-key="隐私与开源许可">隐私与开源许可</h3><p data-i18n-key="了解本地数据如何保存，以及本项目采用的开源许可。">了解本地数据如何保存，以及本项目采用的开源许可。</p><div class="settings-actions"><a class="btn secondary" href="https://github.com/daoyi2026/kinetic-life-os/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer" data-i18n-key="查看隐私政策">查看隐私政策</a><a class="btn secondary" href="https://github.com/daoyi2026/kinetic-life-os/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n-key="查看 GPL-3.0 许可">查看 GPL-3.0 许可</a></div></article>
             </section>
