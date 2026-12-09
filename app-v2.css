@@ -207,7 +207,7 @@ svg { display: block; }
 .home-breeze-title #homeBreezePeriod { color: var(--ink); }
 .compact-banner .home-breeze-title #homeBreezeCopy {
   color: var(--green);
-  font: var(--weight-medium) var(--text-display)/1.08 var(--font-title);
+  font: var(--weight-medium) min(var(--text-display), 32px)/1.1 var(--font-title);
   letter-spacing: -0.045em;
 }
 .north-star-card { overflow: hidden; border-color: rgba(54, 113, 22, 0.24); background: linear-gradient(135deg, #fff 0%, #f0f7ea 100%); }
@@ -389,9 +389,9 @@ html[lang="en"] .date-nav-btn[data-action="fitness-calendar-today"] { min-width:
 .home-stat-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 6px 0; border-bottom: 1px solid #eef0ec; }
 .home-stat-row:last-child { border-bottom: 0; }
 .home-stat-copy { display: grid; gap: 2px; min-width: 0; }
-.home-stat-copy > span { font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.35; }
+.home-stat-copy > span { font-size: var(--text-base); font-weight: var(--weight-medium); line-height: 1.35; }
 .home-stat-copy small { color: var(--muted); font-size: var(--text-sm); line-height: 1.35; }
-.home-stat-row strong { flex: none; font-size: var(--text-sm); line-height: 1.35; font-variant-numeric: tabular-nums; }
+.home-stat-row strong { flex: none; font-size: var(--text-base); line-height: 1.35; font-variant-numeric: tabular-nums; }
 .goal-linked-note { display: block; color: var(--green); font-size: var(--text-sm); font-weight: var(--weight-bold); }
 .inline-input:disabled { cursor: not-allowed; color: var(--muted); background: var(--surface-soft); opacity: 1; }
 .progress-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

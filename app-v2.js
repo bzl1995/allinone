@@ -626,7 +626,7 @@
     <a class="skip-link" href="#v2Main">跳到主要内容</a>
     <div class="v2-shell">
       <aside class="v2-sidebar${sidebarCollapsed ? " is-collapsed" : ""}">
-        <div class="v2-brand"><span class="v2-logo" aria-hidden="true">${smileyLogoMarkup()}</span><div><strong>个人工作台</strong><span>${uiText("ALLINONE · 本地", "ALLINONE · Local")}</span></div></div>
+        <div class="v2-brand"><span class="v2-logo" aria-hidden="true">${smileyLogoMarkup()}</span><div><strong>个人工作台</strong><span>ALLINONE</span></div></div>
         <nav class="v2-nav" aria-label="主导航">
           ${pages.map(([id, label, iconName]) => `<a href="#${id}" data-page="${id}" aria-label="${label}">${icon(iconName)}<span>${label}</span></a>`).join("")}
         </nav>
@@ -938,7 +938,7 @@
       document.documentElement.lang = currentLanguage === "en" ? "en" : "zh-CN";
       document.title = currentLanguage === "en" ? "allinone · 个人工作台" : "allinone · 个人工作台";
       const brandEdition = document.querySelector(".v2-brand > div > span");
-      const brandEditionText = currentLanguage === "en" ? "ALLINONE · Local" : "ALLINONE · 本地";
+      const brandEditionText = "ALLINONE";
       if (brandEdition && brandEdition.textContent !== brandEditionText) brandEdition.textContent = brandEditionText;
       const footer = document.querySelector(".footer-version");
       const footerText = currentLanguage === "en" ? `allinone · Saved on this device · ${APP_VERSION}` : `allinone · 记录保存在当前设备 · ${APP_VERSION}`;
