@@ -29,6 +29,7 @@
 
   let syncing = false;
   let timer = null;
+  let changeTimer = null;
   let status = { state: "idle", at: 0, message: "" };
 
   const cryptoApi = window.AllinoneCrypto;
@@ -538,7 +539,7 @@
             <button class="btn danger" type="button" data-sync-action="disable">关闭同步</button>
           </div>
           <div id="syncStatus" class="sync-status"></div>
-          <p class="sync-note">服务器只保存密文；电脑和手机每 60 秒自动合并一次。同步码等于密码，不要发给别人。</p>
+          <p class="sync-note">服务器只保存密文；改动后约 1 秒自动同步，平时每 60 秒也会合并一次。同步码等于密码，不要发给别人。</p>
           ${endpointRow()}
         </div>`;
     }
@@ -600,9 +601,28 @@
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) syncTick();
+    if (document.hidden) {
+      // 离开页面/锁屏前尽量把本地改动推上去，避免要等下次打开才同步
+      const cfg = getConfig();
+      if (cfg?.auto) doSync();
+      return;
+    }
+    syncTick();
   });
   window.addEventListener("online", syncTick);
+
+  // 本地记录一有改动就尽快同步，不必等 60 秒轮询
+  const rawSetItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    rawSetItem.call(this, key, value);
+    if (key !== STORE || syncing) return;
+    const cfg = getConfig();
+    if (!cfg?.auto) return;
+    clearTimeout(changeTimer);
+    changeTimer = setTimeout(() => {
+      if (!document.hidden) doSync();
+    }, 800);
+  };
 
   function boot() {
     renderPanel();
