@@ -652,7 +652,6 @@
 
         <div class="v2-content">
           <aside class="backup-notice" id="backupNotice" role="status" data-no-translate="true" hidden></aside>
-          <aside class="backup-notice" id="backupSyncNotice" role="status" data-no-translate="true" hidden></aside>
           <section class="v2-screen" data-screen="home">
             <div class="compact-banner"><h2 id="homeOverviewTitle" class="home-breeze-title"><span id="homeBreezePeriod"></span><span id="homeBreezeCopy"></span></h2></div>
             <section class="section home-overview-section">
@@ -813,9 +812,8 @@
           <section class="v2-screen" data-screen="settings">
             <div class="page-heading"><h2 data-i18n-key="设置与备份">设置与备份</h2><p data-i18n-key="管理本地记录的备份与恢复。">管理本地记录的备份与恢复。</p></div>
             <section class="section settings-stack">
-              <article class="card settings-card"><h3>数据备份</h3><p>导出 JSON 备份后，可以在另一台设备恢复工作台数据。</p><div class="settings-actions"><button class="btn green" data-action="export">导出备份</button><label class="btn secondary file-btn">导入备份<input id="importInput" type="file" accept="application/json,.json" aria-label="选择备份文件" /></label></div></article>
+              <article class="card settings-card"><h3>数据备份</h3><p>同步负责多端一致，备份负责误操作恢复。可随时导出 JSON 冷备份；导入会先保存一份本机快照，再用备份替换本机记录。</p><div class="settings-actions"><button class="btn green" data-action="export">导出备份</button><label class="btn secondary file-btn">导入备份<input id="importInput" type="file" accept="application/json,.json" aria-label="选择备份文件" /></label><span id="backupRecoverySlot"></span></div></article>
               <article class="card settings-card" id="autoBackupSettings" data-no-translate="true"></article>
-              <article class="card settings-card" id="backupSyncSettings" data-no-translate="true"></article>
               <article class="card settings-card" id="syncPanel" data-no-translate="true"></article>
               <article class="card settings-card" id="aiSettings" data-no-translate="true"></article>
               <article class="card settings-card"><h3>清除当前设备记录</h3><p>此操作会清除当前浏览器中的工作台记录，且无法撤销。</p><div class="settings-actions"><button class="btn danger" data-action="reset">清除全部记录</button></div></article>
@@ -2153,10 +2151,6 @@
   let backupInProgress = false;
   let backupIssue = "";
   let externalBackup = null;
-  let externalCheckAt = 0;
-  let externalCheckFailed = false;
-  let externalChecking = false;
-  let ignoredBackupVersions = new Set(backupPreferences.ignoredVersions || []);
   let backupReviewButton = null;
   let selectedDate = todayKey();
   let selectedFitnessDate = todayKey();
@@ -2501,63 +2495,12 @@
     return "conflict";
   }
 
-  function backupVersionKey(backup) {
-    return backup.sync?.revision || `legacy:${backup.exportedAt}:${backup.name || ""}`;
-  }
-
-  async function checkExternalBackups(force = false) {
-    if (!backupDirectory || typeof backupDirectory.values !== "function") return false;
-    if (externalBackup || externalChecking) return true;
-    if (!force && Date.now() - externalCheckAt < 60_000) return Boolean(externalBackup || externalCheckFailed);
-    externalCheckAt = Date.now();
-    externalCheckFailed = false;
-    externalChecking = true;
-    const candidates = [];
-    let acknowledged = false;
-    try {
-      if (await backupDirectory.queryPermission({ mode: "read" }) !== "granted") throw new Error("permission");
-      for await (const handle of backupDirectory.values()) {
-        if (handle.kind !== "file" || !handle.name.endsWith(".json")) continue;
-        const file = await handle.getFile();
-        if (file.size > 2e6) continue;
-        let candidate;
-        try { candidate = { ...parseBackupText(await file.text()), name: handle.name }; } catch { continue; }
-        const relation = backupRelation(candidate);
-        if (["same", "older"].includes(relation)) {
-          // Remember observed ancestors before the bounded lineage ages out.
-          if (candidate.sync?.revision && !ignoredBackupVersions.has(candidate.sync.revision)) {
-            ignoredBackupVersions.add(candidate.sync.revision);
-            acknowledged = true;
-          }
-          continue;
-        }
-        if (ignoredBackupVersions.has(backupVersionKey(candidate))) continue;
-        candidates.push({ ...candidate, name: handle.name, relation });
-      }
-      candidates.sort((a, b) => (Date.parse(b.sync?.modifiedAt || b.exportedAt) || 0) - (Date.parse(a.sync?.modifiedAt || a.exportedAt) || 0));
-      if (acknowledged) {
-        backupPreferences.ignoredVersions = [...ignoredBackupVersions].slice(-10000);
-        persistBackupPreferences();
-      }
-      externalBackup ||= candidates[0] || null;
-      renderBackupSync();
-      return Boolean(externalBackup);
-    } catch {
-      externalCheckFailed = true;
-      renderBackupSync();
-      return true;
-    } finally {
-      externalChecking = false;
-    }
-  }
-
-  function renderBackupSync() {
-    const panel = document.getElementById("backupSyncSettings");
-    const notice = document.getElementById("backupSyncNotice");
-    if (!panel || !notice) return;
-    panel.innerHTML = `<h3>${uiText("云盘文件接力", "Cloud-folder handoff")}</h3><p>${uiText("电脑端随已开启的自动备份检查文件夹更新；手机请从“文件”选择 iCloud 备份。导入会替换本机记录，不会自动合并两端修改。", "Desktop checks the authorized folder with scheduled backups. On mobile, choose an iCloud file. Import replaces local records; edits are not automatically merged.")}</p><div class="settings-actions">${supportsBackupDirectory() ? `<button class="btn secondary" type="button" data-action="check-backup-updates">${uiText("检查文件夹更新", "Check folder updates")}</button>` : ""}<label class="btn secondary file-btn">${uiText("从 iCloud / 文件选择备份", "Choose backup from Files / iCloud")}<input id="cloudImportInput" type="file" accept="application/json,.json" aria-label="${uiText("选择云盘备份", "Choose cloud backup")}" /></label>${localStorage.getItem(RECOVERY_STORE) ? `<button class="text-btn" type="button" data-action="download-import-recovery">${uiText("下载导入前快照", "Download pre-import snapshot")}</button>` : ""}</div>${externalCheckFailed ? `<p class="backup-error" role="status">${uiText("暂时无法检查文件夹，自动写入已暂停。请确认云盘文件已下载、文件夹授权有效，再点击检查。", "Folder check failed. Automatic writes are paused. Download cloud files, confirm folder access, and retry.")}</p>` : ""}`;
-    notice.hidden = !externalBackup;
-    notice.innerHTML = externalBackup ? `<span>${uiText("备份文件夹有不同版本，请确认是否导入。自动备份已暂停。", "A different backup version is available. Automatic backups are paused pending your choice.")}</span><button class="text-btn" type="button" data-action="review-external-backup">${uiText("查看备份", "Review backup")}</button>` : "";
+  function renderBackupRecovery() {
+    const slot = document.getElementById("backupRecoverySlot");
+    if (!slot) return;
+    slot.innerHTML = localStorage.getItem(RECOVERY_STORE)
+      ? `<button class="text-btn" type="button" data-action="download-import-recovery">${uiText("下载导入前快照", "Download pre-import snapshot")}</button>`
+      : "";
   }
 
   function reviewBackup(backup, name = "") {
@@ -2571,7 +2514,6 @@
     backupReviewButton = document.activeElement;
     if (!dialog.open) dialog.showModal();
     document.getElementById("backupImportCancel").focus();
-    renderBackupSync();
   }
 
   function closeBackupReview() {
@@ -2610,10 +2552,9 @@
     editingProjectIds.clear();
     projectTextDrafts.clear();
     externalBackup = null;
-    externalCheckAt = 0;
     closeBackupReview();
     renderAll();
-    renderBackupSync();
+    renderBackupRecovery();
     notify(uiText("备份已导入，导入前快照已保留", "Backup imported. The previous snapshot was retained."));
     return true;
   }
@@ -2658,7 +2599,7 @@
     notice.hidden = !noticeText;
     const noticeMarkup = noticeText ? `<span>${esc(noticeText)}</span><button class="text-btn" type="button" data-page="settings">${uiText("设置与备份", "Settings & backup")} →</button>` : "";
     if (notice.innerHTML !== noticeMarkup) notice.innerHTML = noticeMarkup;
-    renderBackupSync();
+    renderBackupRecovery();
   }
 
   async function runAutomaticBackup(force = false) {
@@ -2671,7 +2612,6 @@
     let writer;
     try {
       flushSave();
-      if (await checkExternalBackups(force)) return false;
       if (!force && (backupIssue || Date.now() < nextBackupAt())) return false;
       if (await backupDirectory.queryPermission({ mode: "readwrite" }) !== "granted") {
         backupIssue = "permission";
@@ -4566,33 +4506,11 @@
       updateCalendarPanelPreviews(panel);
       return;
     }
-    if (action === "check-backup-updates") {
-      if (!backupDirectory) { notify(uiText("请先开启自动备份并选择文件夹", "Enable scheduled backups and choose a folder first.")); return; }
-      try {
-        if (await backupDirectory.queryPermission({ mode: "readwrite" }) !== "granted" && await backupDirectory.requestPermission({ mode: "readwrite" }) !== "granted") {
-          externalCheckFailed = true; renderBackupSync(); return;
-        }
-      } catch { externalCheckFailed = true; renderBackupSync(); return; }
-      flushSave();
-      if (await checkExternalBackups(true)) {
-        if (externalBackup) reviewBackup(externalBackup, externalBackup.name);
-      } else notify(uiText("没有发现需要导入的新版本", "No different backup version found."));
-      return;
-    }
-    if (action === "review-external-backup") { if (externalBackup) reviewBackup(externalBackup, externalBackup.name); return; }
     if (action === "close-backup-review") { closeBackupReview(); return; }
     if (action === "apply-backup-import") { applyReviewedBackup(); return; }
     if (action === "keep-local-backup") {
-      if (!externalBackup) return;
-      ignoredBackupVersions.add(backupVersionKey(externalBackup));
-      (externalBackup.sync?.ancestors || []).forEach((revision) => ignoredBackupVersions.add(revision));
-      backupPreferences.ignoredVersions = [...ignoredBackupVersions].slice(-10000);
-      try { persistBackupPreferences(); } catch { notify(uiText("无法保存忽略设置，未继续备份", "Could not save this choice; backups remain paused.")); return; }
       externalBackup = null;
-      externalCheckAt = 0;
       closeBackupReview();
-      renderBackupSync();
-      void runAutomaticBackup();
       return;
     }
     if (action === "download-import-recovery") {
@@ -6065,7 +5983,7 @@
   });
 
   document.addEventListener("change", async (event) => {
-    if (!event.target.matches("#importInput, #cloudImportInput")) return;
+    if (!event.target.matches("#importInput")) return;
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
