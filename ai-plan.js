@@ -211,10 +211,9 @@
     if (!configStatus?.configured) {
       body.innerHTML = `
         <div class="ai-plan-empty">
-          <p>还没有配置 AI 接口。请在服务器端配置文件（.data/ai-config.json 或 /api/ai/config）里填写接口地址、API Key 和模型名。</p>
+          <p>还没有配置 AI 接口。请在服务器端配置文件 .data/ai-config.json 里填写接口地址、API Key 和模型名，保存后刷新页面即可使用。</p>
           <div class="ai-form-actions">
-            <button class="btn green" type="button" data-ai-action="go-settings">去设置</button>
-            <button class="btn secondary" type="button" data-ai-action="close">取消</button>
+            <button class="btn secondary" type="button" data-ai-action="close">关闭</button>
           </div>
         </div>`;
       return;
