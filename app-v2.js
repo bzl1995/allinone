@@ -602,19 +602,17 @@
     ["fitness", "健身计划", "fitness"],
     ["reminders", "日常提醒", "tasks"],
     ["calendar", "日历看板", "event"],
-    ["footprints", "行则将至", "footprints"],
     ["settings", "设置与备份", "settings"]
   ];
   const pageNames = Object.fromEntries(pages.map(([id, label]) => [id, label]));
   const mobileNavPageIds = ["home", "work", "reminders", "calendar"];
-  const mobileMorePageIds = ["fitness", "footprints", "settings"];
+  const mobileMorePageIds = ["fitness", "settings"];
   const mobilePageLabels = {
     home: ["总览", "Home"],
     work: ["项目", "Projects"],
     fitness: ["健身", "Fitness"],
     reminders: ["提醒", "Tasks"],
     calendar: ["日历", "Calendar"],
-    footprints: ["轨迹", "Trail"],
     settings: ["设置", "Settings"]
   };
   function mobilePageLabel(id, fallback) {
@@ -672,13 +670,6 @@
                   <div class="card-head"><div><h3 id="homePriorityTitle">近期重点</h3><small id="homePrioritySubtitle">当前阶段的行动、目的与下一步</small></div><div class="card-head-actions"><button class="text-btn" id="homePriorityToggle" data-action="toggle-home-inspiration">记录灵感</button><button class="edit-btn" data-action="toggle-priority-edit">编辑</button></div></div>
                   <div id="homePriorities"></div>
                 </article>
-                <article class="card calendar-card compact-home-calendar">
-                  <div class="card-head"><div><h3>日历</h3><small>选择日期查看当天概况</small></div><button class="text-btn" data-page="calendar">打开日历看板</button></div>
-                  <div class="calendar-head"><span class="calendar-month" id="homeCalendarMonth"></span><div class="calendar-controls"><button class="date-nav-btn" data-action="home-prev-month" aria-label="上个月">‹</button><button class="date-nav-btn" data-action="home-next-month" aria-label="下个月">›</button></div></div>
-                  <div class="weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-                  <div class="calendar-grid" id="homeCalendarGrid"></div>
-                  <div class="calendar-caption" id="homeCalendarCaption"></div>
-                </article>
               </div>
               <article class="card progress-overview-card">
                 <div class="card-head"><div><h3>进度概览</h3><small>工作推进与年度方向</small></div><div class="card-head-actions"><button class="text-btn" data-action="ai-plan">AI 拆分</button><button class="edit-btn" data-action="toggle-goal-edit">编辑</button></div></div>
@@ -722,12 +713,6 @@
               <article class="card fitness-routines-card">
                 <div class="card-head"><div><h3>日常项目</h3><small>早上激活，晚上恢复</small></div><button class="text-btn" data-action="toggle-routine-edit">编辑</button></div>
                 <div class="routine-list" id="fitnessRoutines"></div>
-              </article>
-            </section>
-            <section class="section">
-              <article class="card training-section-card">
-                <div class="card-head"><div><h3>专项训练</h3><small>动作和建议频次保持同一行，作为现有计划的灵活补充。</small></div><div class="section-actions" id="supplementTrainingSectionActions"></div></div>
-                <div class="grid grid-3 training-panels" id="supplementTrainingPanels"></div>
               </article>
             </section>
           </section>
@@ -774,7 +759,7 @@
           </section>
 
           <section class="v2-screen" data-screen="calendar">
-            <div class="page-heading"><h2 data-i18n-key="日历看板">日历看板</h2><p data-i18n-key="按日期查看全年行动热度，点选任意一天回看详情。">按日期查看全年行动热度，点选任意一天回看详情。</p></div>
+            <div class="page-heading"><h2 data-i18n-key="日历看板">日历看板</h2><p data-i18n-key="按日期查看全年行动热度，点选任意一天回看详情；下方是行则将至的行动轨迹与月度复盘。">按日期查看全年行动热度，点选任意一天回看详情；下方是行则将至的行动轨迹与月度复盘。</p></div>
             <section class="section calendar-stack">
               <article class="card calendar-card calendar-overview-card">
                 <div class="calendar-overview-grid">
@@ -797,11 +782,8 @@
                 <article class="card day-dashboard" id="calendarProjectLogPanel"></article>
               </div>
             </section>
-          </section>
-
-          <section class="v2-screen" data-screen="footprints">
-            <div class="page-heading"><h2 data-i18n-key="行则将至">行则将至</h2><p data-i18n-key="道虽迩，不行不至；事虽小，不为不成。">${uiText("道虽迩，不行不至；事虽小，不为不成。", "Even the shortest path requires a step; even the simplest task requires action.")}</p></div>
             <section class="section footprints-stack">
+              <div class="section-head"><div><h3>行则将至</h3><p>${uiText("道虽迩，不行不至；事虽小，不为不成。", "Even the shortest path requires a step; even the simplest task requires action.")}</p></div></div>
               <article class="card footprints-card" id="footprintsPanel"></article>
               <article class="card footprints-metrics-card" id="footprintsMetricsPanel"></article>
               <article class="card monthly-activity-card" id="monthlyActivityPanel" data-no-translate="true"></article>
@@ -816,7 +798,6 @@
               <article class="card settings-card" id="autoBackupSettings" data-no-translate="true"></article>
               <article class="card settings-card" id="syncPanel" data-no-translate="true"></article>
               <article class="card settings-card"><h3>清除当前设备记录</h3><p>此操作会清除当前浏览器中的工作台记录，且无法撤销。</p><div class="settings-actions"><button class="btn danger" data-action="reset">清除全部记录</button></div></article>
-              <article class="card settings-card"><h3 data-i18n-key="隐私与开源许可">隐私与开源许可</h3><p data-i18n-key="了解本地数据如何保存，以及本项目采用的开源许可。">了解本地数据如何保存，以及本项目采用的开源许可。</p><div class="settings-actions"><a class="btn secondary" href="https://github.com/daoyi2026/kinetic-life-os/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer" data-i18n-key="查看隐私政策">查看隐私政策</a><a class="btn secondary" href="https://github.com/daoyi2026/kinetic-life-os/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n-key="查看 GPL-3.0 许可">查看 GPL-3.0 许可</a></div></article>
             </section>
           </section>
 
@@ -3000,18 +2981,6 @@
     return { title: monthTitle(first), html: cells.join("") };
   }
 
-  function renderCalendars() {
-    const grid = monthGrid();
-    const homeMonth = document.getElementById("homeCalendarMonth");
-    const homeGrid = document.getElementById("homeCalendarGrid");
-    if (homeMonth) homeMonth.textContent = grid.title;
-    if (homeGrid) homeGrid.innerHTML = grid.html;
-    const stats = completionFor(selectedDate);
-    const summary = summaryText(selectedDate);
-    const homeCaption = document.getElementById("homeCalendarCaption");
-    if (homeCaption) homeCaption.innerHTML = calendarCaptionHtml(selectedDate, stats, summary, true);
-  }
-
   function dailyActivityFor(key) {
     const day = state.days[key] || {};
     const tasks = Array.isArray(day.tasks) ? day.tasks : [];
@@ -3235,7 +3204,6 @@
     document.getElementById("homeTasks").innerHTML = todayTasks.length
       ? todayTasks.map((task) => `<div class="home-task-row"><input class="check" type="checkbox" data-task-toggle="${task.id}" data-task-date="${todayKey()}" aria-label="完成 ${esc(task.text)}" /><input class="inline-input home-task-input" data-task-text="${task.id}" data-task-date="${todayKey()}" value="${esc(task.text)}" aria-label="修改今日事项" /></div>`).join("")
       : `<div class="empty-state">${uiText("今天没有未完成事项。", "Nothing left for today.")}</div>`;
-    renderCalendars();
   }
 
   function addProjectHistory(project, date, text) {
@@ -3483,7 +3451,7 @@
       if (!project) return;
       if (isCompletedProject(project)) {
         completedProjectFilter = "全部";
-        switchPage("footprints");
+        switchPage("calendar");
         const completed = completedItems().find((item) => item.id === project.id && item.type === "工作项目");
         if (completed) openProjectHistory(completed);
         target = document.getElementById("projectHistoryModal");
@@ -3503,7 +3471,7 @@
       const milestone = entry.type === "milestone" && state.milestones.find((item) => item.id === entry.id);
       if (milestone?.done) {
         completedProjectFilter = "全部";
-        switchPage("footprints");
+        switchPage("calendar");
         target = find(".completed-project-row", "historyId", entry.id);
       } else {
         if (entry.type === "breeze") {
@@ -3977,13 +3945,6 @@
     document.getElementById("fitnessDateHint").textContent = selectedFitnessDate === todayKey() ? uiText("今天", "Today") : localizedPlanTitle(planFor(selectedFitnessDate).title);
     document.getElementById("fitnessDayPlan").innerHTML = workoutMarkup(selectedFitnessDate, "fitness");
     document.getElementById("fitnessRoutines").innerHTML = routineMarkup(selectedFitnessDate);
-    const panels = currentSupplementaryTraining();
-    const panelActions = document.getElementById("supplementTrainingSectionActions");
-    if (panelActions) {
-      panelActions.innerHTML = `${editingSupplementaryTraining ? '<button class="btn green" data-action="add-supplementary-panel">＋ 增加面板</button>' : ""}<button class="text-btn" data-action="toggle-supplementary-edit">${editingSupplementaryTraining ? uiText("完成", "Done") : uiText("编辑", "Edit")}</button>`;
-    }
-    document.getElementById("supplementTrainingPanels").classList.toggle("is-editing", editingSupplementaryTraining);
-    document.getElementById("supplementTrainingPanels").innerHTML = panels.map((panel) => editingSupplementaryTraining ? supplementaryTrainingEditorMarkup(panel) : supplementaryTrainingPanelMarkup(panel)).join("");
   }
 
   function renderFitnessCalendar() {
@@ -4339,7 +4300,6 @@
   }
 
   function renderCalendar() {
-    renderCalendars();
     renderAnnualCalendar();
     renderDayDashboard();
     renderFootprints();
@@ -4406,7 +4366,10 @@
   }
 
   function switchPage(page, updateHash = true, restoreScroll = false) {
-    const requested = page === "milestones" ? "reminders" : page;
+    const requested = page === "milestones" ? "reminders" : page === "footprints" ? "calendar" : page;
+    if (page === "footprints" && location.hash === "#footprints") {
+      history.replaceState(history.state, "", "#calendar");
+    }
     const valid = pageNames[requested] ? requested : "home";
     const pageChanged = valid !== activePage;
     if (updateHash && pageChanged) {
@@ -4440,10 +4403,6 @@
     if (updateHash && location.hash !== `#${valid}`) history.pushState(null, "", `#${valid}`);
     if (valid === "home") renderHome();
     if (valid === "calendar") renderCalendar();
-    if (valid === "footprints") {
-      renderDayDashboard();
-      renderFootprints();
-    }
     if (valid === "work") renderProjects();
     if (valid === "fitness") renderFitness();
     if (valid === "settings") renderAutoBackupSettings();
@@ -4794,14 +4753,6 @@
       editingPriorities = false;
       renderHome();
       return;
-    }
-    if (action === "home-prev-month") {
-      monthCursor.setMonth(monthCursor.getMonth() - 1);
-      renderCalendars();
-    }
-    if (action === "home-next-month") {
-      monthCursor.setMonth(monthCursor.getMonth() + 1);
-      renderCalendars();
     }
     if (action === "today") updateSelectedDate(todayKey());
     if (action === "calendar-prev-year" || action === "calendar-next-year") {

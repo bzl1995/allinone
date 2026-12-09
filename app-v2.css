@@ -218,7 +218,7 @@ svg { display: block; }
 .breeze-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .breeze-add-btn { min-width: 36px; min-height: 36px; font-size: var(--text-lg); line-height: 1; }
 .breeze-viewport { min-height: 58px; display: flex; align-items: center; margin-top: 4px; outline: none; }
-.north-star-card h3 { margin: 0; font: var(--weight-medium) var(--text-display)/1.2 var(--font-title); }
+.north-star-card h3 { margin: 0; font: var(--weight-medium) var(--text-lg)/1.2 var(--font-title); }
 .breeze-viewport h3 { line-height: 1.1; }
 .north-star-card.is-switching .breeze-viewport h3 { animation: breeze-swipe 700ms ease both; }
 @keyframes breeze-swipe { 0% { opacity: 0; transform: translateY(8px); } 48% { opacity: 0; transform: translateY(3px); } 100% { opacity: 1; transform: translateY(0); } }
