@@ -86,6 +86,13 @@
   function renderConfigPanel() {
     const panel = document.getElementById("aiSettings");
     if (!panel) return;
+    // 静态部署（GitHub Pages）没有 /api/ai 后端，不显示这张只会失败的配置卡。
+    if (!configStatus) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+      return;
+    }
+    panel.hidden = false;
     const status = configStatus;
     const configuredLine = status?.configured
       ? `<p class="ai-config-ok">已配置：<strong>${esc(status.model)}</strong> · ${esc(status.baseUrl)}</p>`
@@ -110,7 +117,7 @@
     try {
       configStatus = await api("/api/ai/status");
     } catch {
-      configStatus = { configured: false, baseUrl: "", model: "", hasKey: false };
+      configStatus = null;
     }
     renderConfigPanel();
   }

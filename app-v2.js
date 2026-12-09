@@ -681,7 +681,7 @@
                 </article>
               </div>
               <article class="card progress-overview-card">
-                <div class="card-head"><div><h3>进度概览</h3><small>工作推进与年度方向</small></div><div class="card-head-actions"><button class="text-btn" data-action="ai-plan">AI 拆分</button><button class="edit-btn" data-action="toggle-goal-edit">编辑</button></div></div>
+                <div class="card-head"><div><h3>进度概览</h3><small>工作推进与年度方向</small></div><div class="card-head-actions"><button class="edit-btn" data-action="toggle-goal-edit">编辑</button></div></div>
                 <div class="goal-divider"><strong>年度目标</strong></div>
                 <div id="homeGoals" tabindex="0" aria-label="年度目标列表"></div>
               </article>
@@ -692,7 +692,7 @@
             <div class="page-heading"><h2 data-i18n-key="项目推进">项目推进</h2><p data-i18n-key="管理工作与长期项目，记录每一次推进，并随时回看完整历史。">管理工作与长期项目，记录每一次推进，并随时回看完整历史。</p></div>
             <section class="section"><article class="card"><div class="card-head"><div><h3>项目总进度</h3><small>${uiText("与下方项目状态和进度实时同步", "Synced with project status and progress below")}</small></div></div><div class="project-overview" id="projectOverview"></div></article></section>
             <section class="section project-list-section">
-              <div class="section-head project-section-head"><div><h3>正在推进</h3><p>状态、进度和下一步会自动保存。</p></div><div class="project-section-actions"><label class="project-filter"><span>状态</span><select class="select" id="projectStatusFilter" aria-label="按状态筛选项目"><option value="all">全部状态</option></select></label><label class="project-filter"><span>领域</span><select class="select" id="projectAreaFilter" aria-label="按领域筛选项目"><option value="all">全部领域</option></select></label><button class="btn secondary" data-action="ai-plan">AI 拆分</button><button class="btn green" data-action="add-project">＋ 新项目</button></div></div>
+              <div class="section-head project-section-head"><div><h3>正在推进</h3><p>状态、进度和下一步会自动保存。</p></div><div class="project-section-actions"><label class="project-filter"><span>状态</span><select class="select" id="projectStatusFilter" aria-label="按状态筛选项目"><option value="all">全部状态</option></select></label><label class="project-filter"><span>领域</span><select class="select" id="projectAreaFilter" aria-label="按领域筛选项目"><option value="all">全部领域</option></select></label><button class="btn green" data-action="add-project">＋ 新项目</button></div></div>
               <div class="project-area-tools"><button class="text-btn" type="button" data-action="manage-project-areas">管理领域</button></div>
               <div class="project-list" id="projectList"></div>
             </section>
