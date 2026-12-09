@@ -9,6 +9,8 @@
   const CFG_KEY = "allinone.sync.v1";
   const LEDGER_KEY = "allinone.sync.ledger.v1";
   const ENDPOINT_KEY = "allinone.sync.endpoint.v1";
+  // 部署在 GitHub Pages 时没有同源后端，默认指向 Cloudflare Worker，手机端无需手动填地址。
+  const DEFAULT_REMOTE = "https://allinone-sync.bzl1995.workers.dev/api/sync";
   const AUTO_INTERVAL = 60_000;
 
   const COLLECTIONS = [
@@ -53,7 +55,8 @@
   // 允许只填域名，自动补 /api/sync 后缀。
   function syncBase() {
     const raw = rawEndpoint().trim();
-    if (!raw) return "/api/sync";
+    // 静态部署（GitHub Pages）没有 /api 后端，留空时用默认远端 Worker
+    if (!raw) return /\.github\.io$/i.test(location.hostname) ? DEFAULT_REMOTE : "/api/sync";
     const base = raw.replace(/\/+$/, "");
     return /\/api\/sync$/.test(base) ? base : `${base}/api/sync`;
   }
@@ -301,7 +304,7 @@
   }
 
   // 网络差时 fetch 可能长时间挂起，不设超时会让 syncing 一直为真，后续同步全被跳过
-  function fetchWithTimeout(url, options, timeoutMs = 15000) {
+  function fetchWithTimeout(url, options, timeoutMs = 25000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
@@ -488,14 +491,16 @@
 
   function endpointRow() {
     const current = syncBase();
-    const placeholder = "同步服务器地址（留空则用本机 /api/sync）";
+    const placeholder = /\.github\.io$/i.test(location.hostname)
+      ? "同步服务器地址（留空则用默认云端）"
+      : "同步服务器地址（留空则用本机 /api/sync）";
     return `
           <div class="sync-row">
             <input id="syncEndpointInput" class="sync-input" type="text" inputmode="url" autocomplete="off"
               placeholder="${placeholder}" aria-label="同步服务器地址" value="${esc(rawEndpoint())}" />
             <button class="btn secondary" type="button" data-sync-action="save-endpoint">保存地址</button>
           </div>
-          <p class="sync-note">当前使用：<code>${esc(current)}</code>。手机访问静态版时可填自建同步服务地址（如 Cloudflare Worker），留空则只在本机服务下同步。</p>`;
+          <p class="sync-note">当前使用：<code>${esc(current)}</code>。手机打开静态版时留空即可用默认云端同步；本机调试可填入自己的同步服务地址。</p>`;
   }
 
   function renderPanel() {
