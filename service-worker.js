@@ -1,4 +1,4 @@
-const CACHE_NAME = "allinone-v134-shell";
+const CACHE_NAME = "allinone-v135-shell";
 const APP_SHELL = [
   "./",
   "./index.html",
