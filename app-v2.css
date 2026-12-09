@@ -1,7 +1,7 @@
-/* 只接管数字字形：界面字体里找不到 Inter 时退回各平台默认无衬线，数字始终同一套 */
+/* 字体分工：数字、英文、中文各用一种字族，互不串味 */
 @font-face {
-  font-family: "Allinone Numerals";
-  src: local("Inter"), local("Segoe UI Variable"), local("Segoe UI"), local("Helvetica Neue"), local("Arial"), local("Roboto");
+  font-family: "Allinone Digits";
+  src: local("Inter"), local("Segoe UI Variable"), local("Segoe UI"), local("Roboto"), local("Helvetica Neue"), local("Arial");
   unicode-range: U+0025, U+002B, U+002C, U+002D, U+002E, U+002F, U+0030-0039, U+003A, U+00D7, U+2013, U+2014;
 }
 
@@ -23,13 +23,15 @@
   --event-text: #d14f5b;
   --focus: rgba(54, 113, 22, 0.14);
   --shadow: none;
-  /* 数字统一：所有阿拉伯数字（含衬线标题里的）都取同一套无衬线等宽数字 */
-  --font-number: "Allinone Numerals", var(--sans);
-  --sans: "Allinone Numerals", Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --serif: "Allinone Numerals", Georgia, "Songti SC", "Noto Serif SC", serif;
-  /* 排版系统：正文一律 sans，标题一律 serif；字号与字重只从这里取值 */
+  /* 字体分工：英文走拉丁无衬线，中文走系统中文黑体，数字单独走 Allinone Digits；三者互不混用 */
+  --font-latin: Inter, "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-cjk: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", "Hiragino Sans GB", sans-serif;
+  --font-number: "Allinone Digits", var(--font-latin);
+  --sans: var(--font-number), var(--font-cjk);
+  --serif: var(--sans);
   --font-body: var(--sans);
-  --font-title: var(--serif);
+  --font-title: var(--sans);
+  --mono: var(--sans);
   /* 四级字号：小字 / 正文 / 标题 / 大标题，全站只取这四个值 */
   --text-sm: 12px;
   --text-base: 16px;
