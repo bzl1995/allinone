@@ -279,7 +279,7 @@
     "删除体重记录": "Delete weight record",
     "今日体重，单位千克": "Today's weight in kilograms",
     "训练与恢复": "Training & recovery",
-    "每周 3 次力量、2 次有氧；切换日期即可查看当天的完整运动安排。": "Three strength and two cardio sessions per week; switch dates to view the full plan.",
+    "力量、有氧、拉伸交替安排，周日休息；可自由搭配项目并设置各自时长。": "Strength, cardio, and stretching alternate through the week, with Sunday as rest day; combine exercises and set your own durations.",
     "训练日历": "Training calendar",
     "完成训练的日期会显示赞扬图标": "Completed dates show a praise icon",
     "每日安排": "Daily plan",
@@ -548,7 +548,7 @@
       return keyOf(date);
     });
   };
-  const TRAINING_WEEKDAYS = [1, 2, 3, 5, 6];
+  const TRAINING_WEEKDAYS = [1, 2, 3, 4, 5, 6];
   const PROJECT_ICONS = [
     { id: "hourglass", legacy: ["⌛"], paths: '<path d="M7 3h10M7 21h10M8 4c0 3 2 4 4 5-2 1-4 2-4 5v3h8v-3c0-3-2-4-4-5 2-1 4-2 4-5V4Z"/>' },
     { id: "arrow", legacy: ["↗"], paths: '<path d="M5 19 19 5M10 5h9v9"/>' },
@@ -690,7 +690,7 @@
           </section>
 
           <section class="v2-screen" data-screen="fitness">
-            <div class="page-heading"><h2 data-i18n-key="健身计划">健身计划</h2><p data-i18n-key="每周 3 次力量、2 次有氧；切换日期即可查看当天的完整运动安排。">每周 3 次力量、2 次有氧；切换日期即可查看当天的完整运动安排。</p></div>
+            <div class="page-heading"><h2 data-i18n-key="健身计划">健身计划</h2><p data-i18n-key="力量、有氧、拉伸交替安排，周日休息；可自由搭配项目并设置各自时长。">力量、有氧、拉伸交替安排，周日休息；可自由搭配项目并设置各自时长。</p></div>
             <section class="section">
               <article class="card fitness-calendar-card">
                 <div class="fitness-calendar-layout">
@@ -993,80 +993,24 @@
     return normalized.length ? normalized : routineData.map(([id, title, detail]) => ({ id, title, detail }));
   }
 
+  const FITNESS_EXERCISE_GROUPS = [
+    { key: "strength", label: ["力量", "Strength"], options: ["深蹲", "俯卧撑", "靠墙静蹲", "弓步蹲", "引体向上", "平板支撑", "握力器"] },
+    { key: "cardio", label: ["有氧", "Cardio"], options: ["跳绳", "快走", "慢跑", "爬楼", "游泳"] },
+    { key: "stretch", label: ["拉伸", "Stretch"], options: ["肩颈拉伸", "胸背拉伸", "髋腿拉伸", "全身放松"] }
+  ];
+
+  function fitnessPlan(title, subtitle, items) {
+    return { title, subtitle, items: items.map(([name, detail], index) => [String(index + 1), name, detail]) };
+  }
+
   const workoutPlans = {
-    1: {
-      title: "力量 A",
-      subtitle: "肩背与手臂 · 全站立 · 不超过 60 分钟",
-      items: [
-        ["1", "热身 6–8 分钟", "绕肩、肩胛活动、胸椎旋转与手腕活动"],
-        ["2", "站姿哑铃肩推", "4 × 8–12"],
-        ["3", "站姿哑铃侧平举", "4 × 10–15"],
-        ["4", "站姿单臂哑铃划船", "4 × 10–12 / 侧"],
-        ["5", "站姿俯身反向飞鸟", "4 × 12–15"],
-        ["6", "站姿哑铃弯举", "3 × 10–12"],
-        ["7", "保加利亚分腿蹲", "2 × 10–12"],
-        ["8", "站姿靠墙滑手", "3 × 8–12"],
-        ["9", "拉伸 5–8 分钟", "胸肌、背阔肌与前臂"]
-      ]
-    },
-    2: {
-      title: "有氧 A",
-      subtitle: "3 个项目 · 约 43–52 分钟",
-      items: [
-        ["1", "低冲击有氧", "25–30 分钟"],
-        ["2", "肩背与胸椎灵活", "10–12 分钟"],
-        ["3", "手腕与小关节", "8–10 分钟"]
-      ]
-    },
-    3: {
-      title: "力量 B",
-      subtitle: "臀腿、骨盆控制与核心 · 不超过 60 分钟",
-      items: [
-        ["1", "热身 6–8 分钟", "髋、踝活动与徒手深蹲"],
-        ["2", "哑铃深蹲", "4 × 10–12"],
-        ["3", "臀桥", "4 × 12–15"],
-        ["4", "哑铃罗马尼亚硬拉", "4 × 10–12"],
-        ["5", "扶墙辅助静态分腿蹲", "3 × 8–12 / 侧"],
-        ["6", "保加利亚分腿蹲", "2 × 10–12"],
-        ["7", "平板支撑", "30–60 秒"],
-        ["8", "死虫式", "3 × 8–10 / 侧"],
-        ["9", "拉伸 5–8 分钟", "髋屈肌、臀部与大腿后侧"]
-      ]
-    },
-    4: {
-      title: "恢复日",
-      subtitle: "身体维护或轻松走动",
-      items: [["1", "轻松走动", "按当天状态安排 15–30 分钟"], ["2", "日常维护", "完成早晚练习即可"]]
-    },
-    5: {
-      title: "力量 C",
-      subtitle: "背部稳定、臀部与后链 · 不超过 60 分钟",
-      items: [
-        ["1", "热身 6–8 分钟", "走步、绕肩、胸椎旋转与髋铰链"],
-        ["2", "单臂哑铃划船", "4 × 10–12 / 侧"],
-        ["3", "俯身反向飞鸟", "4 × 12–15"],
-        ["4", "哑铃罗马尼亚硬拉", "4 × 10–12"],
-        ["5", "单腿臀桥", "4 × 10–12 / 侧"],
-        ["6", "超人式", "4 × 12–15"],
-        ["7", "站姿单侧提重行走 / 原地抬膝", "3 × 30–45 秒 / 侧"],
-        ["8", "站姿靠墙滑手", "3 × 8–12"],
-        ["9", "拉伸 5–8 分钟", "背阔肌、胸、臀部与后链"]
-      ]
-    },
-    6: {
-      title: "有氧 B",
-      subtitle: "3 个项目 · 约 42–52 分钟",
-      items: [
-        ["1", "低冲击有氧", "20–25 分钟"],
-        ["2", "骨盆与髋踝控制", "12–15 分钟"],
-        ["3", "肩背稳定", "10–12 分钟"]
-      ]
-    },
-    0: {
-      title: "休息日",
-      subtitle: "充分恢复，不安排正式训练",
-      items: [["1", "轻松活动", "散步或按状态完成日常维护"]]
-    }
+    1: fitnessPlan("力量日", "可自由搭配力量与有氧项目", [["深蹲", "15 分钟"], ["俯卧撑", "10 分钟"], ["靠墙静蹲", "5 分钟"], ["平板支撑", "5 分钟"]]),
+    2: fitnessPlan("有氧日", "可自由搭配有氧与拉伸项目", [["快走", "30 分钟"]]),
+    3: fitnessPlan("拉伸日", "以放松和恢复为主", [["全身放松", "20 分钟"]]),
+    4: fitnessPlan("力量日", "可自由搭配力量与有氧项目", [["弓步蹲", "10 分钟"], ["引体向上", "10 分钟"], ["握力器", "5 分钟"], ["平板支撑", "5 分钟"]]),
+    5: fitnessPlan("有氧日", "可自由搭配有氧与拉伸项目", [["跳绳", "15 分钟"], ["慢跑", "15 分钟"]]),
+    6: fitnessPlan("拉伸日", "以放松和恢复为主", [["肩颈拉伸", "10 分钟"], ["髋腿拉伸", "10 分钟"]]),
+    0: fitnessPlan("休息日", "走满 7000 步，充分恢复", [["步行", "7000 步"]])
   };
 
   function normalizeWorkoutPlanItems(items) {
@@ -3748,6 +3692,9 @@
       "力量 C": "Strength C",
       "有氧 A": "Cardio A",
       "有氧 B": "Cardio B",
+      "力量日": "Strength day",
+      "有氧日": "Cardio day",
+      "拉伸日": "Stretch day",
       "恢复日": "Recovery day",
       "休息日": "Rest day"
     }[title] || title;
@@ -3770,7 +3717,13 @@
         max += Number(match[2] || match[1]) || 0;
       });
     });
+    const steps = items.reduce((total, item) => {
+      const match = String(item?.[2] || "").match(/(\d+)\s*步/);
+      return total + (match ? Number(match[1]) || 0 : 0);
+    }, 0);
+    if (min > 0 && steps > 0) return uiText(`${count} 个项目 · 约 ${min}–${max} 分钟 · ${steps} 步`, `${count} exercises · about ${min}–${max} minutes · ${steps} steps`);
     if (min > 0) return currentLanguage === "en" ? `${count} exercises · about ${min}–${max} minutes` : `${count} 个项目 · 约 ${min}–${max} 分钟`;
+    if (steps > 0) return uiText(`${count} 个项目 · ${steps} 步`, `${count} exercises · ${steps} steps`);
     return uiText(`${count} 个项目 · 按计划完成`, `${count} exercises · follow the plan`);
   }
 
@@ -3785,16 +3738,37 @@
     return workoutDraft;
   }
 
+  function isStepWorkoutItem(item) {
+    return /步$/.test(String(item?.[2] || "").trim()) || /步行|步数/.test(String(item?.[1] || ""));
+  }
+
+  function workoutMinutesValue(detail) {
+    const match = String(detail || "").match(/(\d+)\s*分钟/);
+    return match ? match[1] : "";
+  }
+
+  function fitnessExerciseOptionsMarkup(selected) {
+    const known = FITNESS_EXERCISE_GROUPS.some((group) => group.options.includes(selected));
+    const groups = FITNESS_EXERCISE_GROUPS.map((group) => `<optgroup label="${uiText(group.label[0], group.label[1])}">${group.options.map((name) => `<option value="${esc(name)}"${name === selected ? " selected" : ""}>${esc(name)}</option>`).join("")}</optgroup>`).join("");
+    const fallback = selected && !known ? `<option value="${esc(selected)}" selected>${esc(selected)}</option>` : "";
+    return `<option value="">${uiText("选择项目", "Choose exercise")}</option>${fallback}${groups}`;
+  }
+
   function syncWorkoutDraftFromForm(form) {
     const key = form?.dataset.workoutEditor;
     if (!key) return null;
     const draft = workoutDraftFor(key);
     draft.title = form.elements["workout-title"]?.value.trim() || "";
-    draft.items = [...form.querySelectorAll(".workout-edit-row")].map((row, index) => [
-      String(index + 1),
-      row.querySelector("[data-workout-name]")?.value.trim() || "",
-      row.querySelector("[data-workout-detail]")?.value.trim() || ""
-    ]);
+    draft.items = [...form.querySelectorAll(".workout-edit-row")].map((row, index) => {
+      const minutes = row.querySelector("[data-workout-minutes]")?.value.trim() || "";
+      return [
+        String(index + 1),
+        row.querySelector("[data-workout-name]")?.value.trim() || "",
+        minutes ? `${minutes} 分钟` : ""
+      ];
+    });
+    const steps = Number(form.elements["workout-steps"]?.value) || 0;
+    if (steps > 0) draft.items.push([String(draft.items.length + 1), "步行", `${steps} 步`]);
     return draft;
   }
 
@@ -3802,9 +3776,12 @@
     const draft = workoutDraftFor(key, plan);
     const weekday = fromKey(key).getDay();
     const weekdayLabel = currentLanguage === "en" ? WEEKDAYS_EN[weekday] : `周${"日一二三四五六"[weekday]}`;
+    const stepItem = draft.items.find(isStepWorkoutItem);
+    const stepValue = stepItem ? (String(stepItem[2]).match(/(\d+)\s*步/) || [])[1] || "" : "";
+    const exerciseItems = draft.items.filter((item) => !isStepWorkoutItem(item));
     const helper = currentLanguage === "en"
-      ? `Drag a row to reorder it. Changes apply from ${dayText(key)} to this day and all future ${weekdayLabel} sessions; past dates stay unchanged.`
-      : `拖动项目行可调整顺序。修改将从 ${dayText(key)} 起，应用于当天及以后所有${weekdayLabel}；过去日期保持原样。`;
+      ? `Pick exercises and set minutes for each. Changes apply from ${dayText(key)} to this day and all future ${weekdayLabel} sessions; past dates stay unchanged.`
+      : `从列表选择运动并填写分钟数。修改将从 ${dayText(key)} 起，应用于当天及以后所有${weekdayLabel}；过去日期保持原样。`;
     return `
       <form class="workout-editor" data-workout-editor="${key}">
         <div class="workout-edit-meta">
@@ -3812,17 +3789,18 @@
           <label class="field"><span>简要说明</span><output class="inline-input workout-subtitle-output" data-workout-summary>${esc(workoutSummaryFromItems(draft.items))}</output></label>
         </div>
         <div class="workout-edit-list">
-          ${draft.items.length ? draft.items.map(([number, title, detail], index) => `
+          ${exerciseItems.length ? exerciseItems.map(([, title, detail], index) => `
             <div class="workout-edit-row" draggable="true" data-workout-row-index="${index}">
-              <span class="workout-edit-index" title="拖动调整顺序" aria-label="拖动调整顺序">${esc(number)}</span>
-              <label class="field"><span class="sr-only">运动名称</span><input class="inline-input" data-workout-name="${index}" maxlength="60" value="${esc(title)}" placeholder="运动名称" required /></label>
-              <label class="field"><span class="sr-only">运动时间或次数</span><input class="inline-input" data-workout-detail="${index}" maxlength="100" value="${esc(detail)}" placeholder="时间或次数" /></label>
+              <span class="workout-edit-index" title="拖动调整顺序" aria-label="拖动调整顺序">${index + 1}</span>
+              <label class="field"><span class="sr-only">运动项目</span><select class="select" data-workout-name="${index}" required>${fitnessExerciseOptionsMarkup(title)}</select></label>
+              <label class="field workout-edit-minutes"><span class="sr-only">运动分钟数</span><input class="inline-input" type="number" min="0" max="600" step="1" inputmode="numeric" data-workout-minutes="${index}" value="${workoutMinutesValue(detail)}" placeholder="0" /><span class="workout-edit-unit">${uiText("分钟", "min")}</span></label>
               <button class="mini-btn danger workout-row-remove" type="button" data-action="delete-workout-item" data-workout-date="${key}" data-workout-index="${index}" aria-label="删除运动项目">×</button>
             </div>
-          `).join("") : '<div class="empty-state">还没有运动项目。</div>'}
+          `).join("") : '<div class="empty-state">还没有运动项目，点下方按钮添加。</div>'}
         </div>
-        <button class="btn secondary workout-add-item" type="button" data-action="add-workout-item" data-workout-date="${key}">＋ 添加运动项目</button>
-        <div class="workout-edit-actions"><button class="btn green" type="submit">保存安排</button><button class="btn secondary" type="button" data-action="cancel-workout-edit">取消</button></div>
+        <button class="btn secondary workout-add-item" type="button" data-action="add-workout-item" data-workout-date="${key}">＋ ${uiText("添加运动项目", "Add exercise")}</button>
+        <label class="field workout-steps-field"><span>${uiText("步行目标（步，可选）", "Step target (optional)")}</span><input class="inline-input" type="number" min="0" max="100000" step="500" inputmode="numeric" name="workout-steps" value="${esc(stepValue)}" placeholder="${uiText("例如 7000", "e.g. 7000")}" /></label>
+        <div class="workout-edit-actions"><button class="btn green" type="submit">${uiText("保存安排", "Save plan")}</button><button class="btn secondary" type="button" data-action="cancel-workout-edit">${uiText("取消", "Cancel")}</button></div>
         <p class="helper">${esc(helper)}</p>
       </form>
     `;
@@ -3938,16 +3916,23 @@
     return (low + high) / 2;
   }
 
+  function fitnessExerciseCategory(name) {
+    const value = String(name || "").trim();
+    const group = FITNESS_EXERCISE_GROUPS.find((item) => item.options.includes(value));
+    if (group) return group.key;
+    if (/跳绳|快走|慢跑|爬楼|游泳|有氧|走动|散步/.test(value)) return "cardio";
+    if (/拉伸|放松|热身|灵活|活动/.test(value)) return "stretch";
+    if (/深蹲|俯卧撑|静蹲|弓步|引体|平板|握力|力量/.test(value)) return "strength";
+    return "";
+  }
+
   function workoutMinutesByType(plan) {
     const totals = { cardio: 0, strength: 0, stretch: 0 };
     (plan.items || []).forEach(([, title, detail]) => {
-      const minutes = minuteRange(`${title} ${detail}`);
-      if (!minutes) return;
-      if (/有氧|走动|散步/.test(`${title} ${detail}`)) totals.cardio += minutes;
-      else totals.stretch += minutes;
+      const category = fitnessExerciseCategory(title);
+      const minutes = minuteRange(detail);
+      if (category && minutes) totals[category] += minutes;
     });
-    if (/力量/.test(plan.title) && totals.strength === 0) totals.strength = 35;
-    if (/有氧/.test(plan.title) && totals.cardio === 0) totals.cardio = 25;
     return totals;
   }
 
@@ -4858,13 +4843,15 @@
       const key = actionButton.dataset.workoutDate;
       const form = document.querySelector(`[data-workout-editor="${key}"]`);
       const draft = syncWorkoutDraftFromForm(form) || workoutDraftFor(key);
+      const stepItems = draft.items.filter(isStepWorkoutItem);
+      draft.items = draft.items.filter((item) => !isStepWorkoutItem(item));
       if (action === "add-workout-item") {
         draft.items.push([String(draft.items.length + 1), "", ""]);
       } else {
         const index = Number(actionButton.dataset.workoutIndex);
         if (Number.isInteger(index) && index >= 0) draft.items.splice(index, 1);
       }
-      draft.items = normalizeWorkoutPlanItems(draft.items);
+      draft.items = normalizeWorkoutPlanItems([...draft.items, ...stepItems]);
       renderFitness();
       renderCalendar();
       requestAnimationFrame(() => document.querySelector(`[data-workout-editor="${key}"] [data-workout-name="${action === "add-workout-item" ? draft.items.length - 1 : Math.max(0, Number(actionButton.dataset.workoutIndex) - 1)}"]`)?.focus());
@@ -5690,7 +5677,7 @@
       return;
     }
     const workoutForm = target.closest?.("[data-workout-editor]");
-    if (workoutForm && (target.matches('[name="workout-title"], [data-workout-name], [data-workout-detail]'))) {
+    if (workoutForm && (target.matches('[name="workout-title"], [data-workout-name], [data-workout-minutes], [name="workout-steps"]'))) {
       const draft = syncWorkoutDraftFromForm(workoutForm);
       const summary = workoutForm.querySelector("[data-workout-summary]");
       if (summary) summary.textContent = workoutSummaryFromItems(draft.items);

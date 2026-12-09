@@ -554,6 +554,10 @@ html[lang="en"] .date-nav-btn[data-action="fitness-calendar-today"] { min-width:
 .workout-edit-index { color: var(--green); font-size: var(--text-sm); font-weight: var(--weight-bold); cursor: grab; user-select: none; }
 .workout-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .workout-subtitle-output { display: flex; align-items: center; min-height: 46px; color: var(--muted); }
+.workout-edit-minutes { display: flex; align-items: center; gap: 6px; }
+.workout-edit-minutes input { min-width: 0; width: 100%; }
+.workout-edit-unit { flex: 0 0 auto; color: var(--muted); font-size: var(--text-sm); }
+.workout-steps-field { max-width: 280px; }
 .workout-add-item { justify-self: start; }
 .date-strip { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; margin-bottom: 14px; }
 .date-strip-label { text-align: center; }
