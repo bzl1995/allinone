@@ -117,6 +117,7 @@ async function main() {
       state.projects.push({ id: '${projectId}', title: '同步测试项目 A', description: '', symbol: 'A', area: '产品与空间', status: '进行中', progress: 10, next: '在手机看一眼', logs: [], createdAt: '2026-12-07' });
       state.days['2026-12-07'] = state.days['2026-12-07'] || { tasks: [], notes: '', inspiration: '', inspirationEn: '', mood: '', energy: '', calories: '', food: '', water: 0, fitness: false, workoutPlan: null, routines: { stand: false, jingang: false, longevity: false, back: false, face: false } };
       state.days['2026-12-07'].notes = '来自电脑的记录';
+      state.days['2026-12-07'].tasks.push({ id: 'sync-test-task', text: '电脑当天的待办', done: false, area: '生活' });
       localStorage.setItem('serene-personal-workspace-v1', JSON.stringify(state));
       window.__kineticWorkbench.applyState();
     })()`);
@@ -148,6 +149,30 @@ async function main() {
     assert(phoneJoined.cfg, "手机已保存同步配置");
     assert(phoneJoined.hasProject, "手机拿到了电脑新建的项目");
     assert(phoneJoined.note === "来自电脑的记录", "手机拿到了电脑写的当天记录");
+    assert(await B.eval(`(() => {
+      const state = JSON.parse(localStorage.getItem('serene-personal-workspace-v1'));
+      return (state.days['2026-12-07']?.tasks || []).some(t => t.id === 'sync-test-task');
+    })()`), "手机拿到了电脑当天的待办");
+
+    // 回归：手机打开 App 会为当天建一条空白记录，不能把电脑已有待办覆盖掉
+    await B.eval(`(() => {
+      const state = JSON.parse(localStorage.getItem('serene-personal-workspace-v1'));
+      state.days['2026-12-07'] = { tasks: [], notes: '', inspiration: '', inspirationEn: '', mood: '', energy: '', calories: '', food: '', water: 0, fitness: false, workoutPlan: null, routines: { stand: false, jingang: false, longevity: false, back: false, face: false } };
+      localStorage.setItem('serene-personal-workspace-v1', JSON.stringify(state));
+      window.__kineticWorkbench.applyState();
+    })()`);
+    assert((await B.eval("AllinoneSync.syncNow()")).ok, "手机上传空白当天记录");
+    assert((await A.eval("AllinoneSync.syncNow()")).ok, "电脑再次同步");
+    const keptTask = await A.eval(`(() => {
+      const state = JSON.parse(localStorage.getItem('serene-personal-workspace-v1'));
+      return (state.days['2026-12-07']?.tasks || []).some(t => t.id === 'sync-test-task');
+    })()`);
+    assert(keptTask, "电脑当天的待办没有被手机空白记录覆盖");
+    assert((await B.eval("AllinoneSync.syncNow()")).ok, "手机同步回待办");
+    assert(await B.eval(`(() => {
+      const state = JSON.parse(localStorage.getItem('serene-personal-workspace-v1'));
+      return (state.days['2026-12-07']?.tasks || []).some(t => t.id === 'sync-test-task');
+    })()`), "手机重新拿到当天的待办");
 
     // 手机改项目，电脑同步
     await B.eval(`(() => {

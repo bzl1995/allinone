@@ -116,6 +116,34 @@
     return collection + ":" + id;
   }
 
+  // 打开 App 时会为今天创建一条空记录。空记录不应带新时间戳上传，否则会把
+  // 另一台设备当天已有的待办覆盖成空。只判断“完全空白”的默认值。
+  function isEmptyDay(value) {
+    if (!value || typeof value !== "object") return true;
+    if (Array.isArray(value.tasks) && value.tasks.length) return false;
+    const textFields = ["notes", "inspiration", "inspirationEn", "mood", "energy", "calories", "food"];
+    if (textFields.some((key) => String(value[key] || "").trim())) return false;
+    if (Number(value.water) > 0) return false;
+    if (value.fitness === true) return false;
+    if (value.workoutPlan && typeof value.workoutPlan === "object") return false;
+    const routines = value.routines && typeof value.routines === "object" ? value.routines : {};
+    if (Object.values(routines).some((flag) => flag === true)) return false;
+    return true;
+  }
+
+  // 一天一条记录整体按时间取新；但空记录不能压过有内容的一天，
+  // 否则只是打开一下 App 就会把另一台设备的待办“同步没了”。
+  function pickDay(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    if (!a.d && !b.d) {
+      const aEmpty = isEmptyDay(a.v);
+      const bEmpty = isEmptyDay(b.v);
+      if (aEmpty !== bEmpty) return aEmpty ? b : a;
+    }
+    return pick(a, b);
+  }
+
   function collectItems(state) {
     const rec = {};
     for (const name of COLLECTIONS) {
@@ -158,12 +186,12 @@
     const wire = { v: 1, savedAt: now, rec: {}, days: {}, scalars: {} };
     const { rec, days, scalars } = collectItems(state);
 
-    function put(bucket, key, entry, value) {
+    function put(bucket, key, entry, value, stamp) {
       const h = hashOf(value);
       const prev = ledger[key];
       // 之前删除过、现在又出现，视为一次新的本地修改
       const prevStamp = prev && !prev.d && prev.h === h ? prev.t : 0;
-      const t = prevStamp || now;
+      const t = stamp !== undefined ? stamp : prevStamp || now;
       if (entry.deleted) {
         wire[bucket][key] = { t, d: 1 };
         nextLedger[key] = { t, d: 1, h: "" };
@@ -174,7 +202,10 @@
     }
 
     for (const key of Object.keys(rec)) put("rec", key, rec[key], rec[key].value);
-    for (const date of Object.keys(days)) put("days", "days:" + date, days[date], days[date].value);
+    for (const date of Object.keys(days)) {
+      // 空白的当天记录固定为 t=0：只用于占位，永远让有内容的那一端获胜
+      put("days", "days:" + date, days[date], days[date].value, isEmptyDay(days[date].value) ? 0 : undefined);
+    }
     for (const key of Object.keys(scalars)) put("scalars", "scalar:" + key, {}, scalars[key]);
 
     // 墓碑：账本里有、现在没有的记录
@@ -212,7 +243,7 @@
       const a = localWire?.[bucket] || {};
       const b = remoteWire?.[bucket] || {};
       const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-      for (const key of keys) out[bucket][key] = pick(a[key], b[key]);
+      for (const key of keys) out[bucket][key] = bucket === "days" ? pickDay(a[key], b[key]) : pick(a[key], b[key]);
     }
     return out;
   }
