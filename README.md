@@ -5,7 +5,7 @@
 ## 启动
 
 ```bash
-cd G:/cc_project/allinone
+cd G:/cc_project/apps/allinone
 node server.mjs
 ```
 
@@ -46,11 +46,16 @@ New-NetFirewallRule -DisplayName "allinone 8788" -Direction Inbound -Protocol TC
 
 ## AI 目标拆解
 
-在「设置与备份 → AI 目标拆解」填写 OpenAI 兼容接口：
+AI 拆解有两种接法，App 里点「AI 拆分 → 服务设置」切换：
+
+- **本机服务（默认）**：地址留空，走同源 `/api/ai`，由 `server.mjs` 读 `.data/ai-config.json` 里的接口地址、API Key 和模型名。只有开着本机服务时可用。
+- **远端 Worker**：填 Cloudflare Worker 地址和访问口令，手机在 4G 下也能用，电脑关机不影响。模型 Key 只放在 Worker Secret；配置方式见 [`sync-worker/README.md`](sync-worker/README.md)。地址和口令只存在当前浏览器（`allinone.ai.endpoint.v1` / `allinone.ai.token.v1`），不进同步数据和导出备份。
+
+本机配置时：
 
 - **接口地址**：填到 `/v1` 即可（如 `https://example.com/v1`），服务端会自动补 `/chat/completions`；地址本身以 `/chat/completions` 结尾时直接使用。
 - **模型名称**：如 `gpt-4o-mini`、`deepseek-chat` 等中转支持的模型名。
-- **API Key**：只写入本机服务器 `.data/ai-config.json`，不会下发到浏览器，也不会进入导出备份；设置页只显示“已保存”。
+- **API Key**：只写入本机服务器 `.data/ai-config.json`，不会下发到浏览器，也不会进入导出备份。
 
 配置好后，首页「进度概览」或「项目推进」页点「AI 拆分」：
 
@@ -61,16 +66,16 @@ New-NetFirewallRule -DisplayName "allinone 8788" -Direction Inbound -Protocol TC
 
 数据结构固定为四层：**一个目标对应一个项目，一个项目下分多个计划，计划下是具体日期的任务**。计划进度和项目进度按任务勾选自动计算；在项目卡片里可以手动新增或删除计划，删除计划和项目时任务会保留在当天待办里。
 
-AI 只生成草稿，不会直接改数据；输出有数量上限和长度限制，接口超时 90 秒。未配置时按钮会引导到设置页。如果中转不支持 `response_format: json_object`，服务端会自动去掉该参数重试一次。
+AI 只生成草稿，不会直接改数据；输出有数量上限和长度限制，接口超时 90 秒。未配置时弹窗会直接给出「服务设置」。如果中转不支持 `response_format: json_object`，服务端会自动去掉该参数重试一次。
 
-注意：这个服务按“本机 / 可信局域网、单用户”设计，`/api/ai/*` 没有账号鉴权。不要把 8788 端口暴露到公网；在公共 Wi-Fi 上建议关闭服务或改用手机热点。
+注意：本机 `server.mjs` 的 `/api/ai/*` 没有账号鉴权，按“本机 / 可信局域网、单用户”设计。不要把 8788 端口暴露到公网；在公共 Wi-Fi 上建议关闭服务或改用手机热点。远端 Worker 的 `/api/ai/*` 必须带 `x-ai-token`，口令就是 Worker 里的 `AI_TOKEN`。
 
 ## 数据放在哪
 
 - 浏览器 localStorage 键：`serene-personal-workspace-v1`（工作台记录，仅本机）
 - 同步配置：`allinone.sync.v1`；合并账本：`allinone.sync.ledger.v1`
-- 服务端密文：`G:/cc_project/allinone/.data/sync/<32位id>.json`
-- AI 配置（含密钥）：`G:/cc_project/allinone/.data/ai-config.json`；不要把 `.data` 目录发给别人
+- 服务端密文：`G:/cc_project/apps/allinone/.data/sync/<32位id>.json`
+- AI 配置（含密钥）：`G:/cc_project/apps/allinone/.data/ai-config.json`；不要把 `.data` 目录发给别人
 
 迁移设备除了同步码，也可以随时用「导出备份 / 导入备份」走 JSON。
 

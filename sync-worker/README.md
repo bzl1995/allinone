@@ -1,10 +1,11 @@
-# allinone 同步服务（Cloudflare Worker 版）
+# allinone 同步 + AI 服务（Cloudflare Worker 版）
 
-GitHub Pages 只能托管静态文件，没有 `/api/sync`。这个 Worker 补上这一层：只按 id 存取密文和版本号，接口和本地 `server.mjs` 完全一致，前端不需要改协议。
+GitHub Pages 只能托管静态文件，没有 `/api/sync`，也没有 `/api/ai/*`。这个 Worker 补上这两层：同步按 id 存取密文和版本号，AI 转发目标拆解请求；接口与本地 `server.mjs` 完全一致，前端只多填一个「AI 服务地址 + 访问口令」。
 
 - 加密在浏览器里做（AES-256-GCM，密钥由同步码 PBKDF2 派生），Worker 与 Cloudflare 都看不到明文；
 - 免费额度：每天 10 万次读、1000 次写、1GB 存储，个人用量远低于此；
-- 所有设备共用同一个同步码即可互相同步。
+- 所有设备共用同一个同步码即可互相同步；
+- AI 的模型 API Key 只存在 Worker Secret，前端拿不到；AI 访问口令自己设，防止别人蹭额度。
 
 ## 部署（网页版，不用装工具）
 
@@ -28,6 +29,26 @@ https://allinone-sync.<你的子域>.workers.dev
 只填域名即可，程序会自动补 `/api/sync`。保存后点「立即同步」，手机和电脑都填同一个地址、同一个同步码即可互通。
 
 留空 = 用同源 `/api/sync`，即本地 `server.mjs`（`http://127.0.0.1:8788`）。
+
+## 启用 AI 拆解（可选）
+
+同一个 Worker 已包含 `/api/ai/status`、`/api/ai/clarify`、`/api/ai/plan`，不需要另建服务。在 Worker 的 **Settings → Variables and Secrets** 里添加：
+
+| 变量名 | 说明 |
+| --- | --- |
+| `AI_BASE_URL` | OpenAI 兼容接口地址，填到 `/v1`，如 `https://api.deepseek.com/v1` |
+| `AI_API_KEY` | 模型服务的 Key（建议用 Secret 类型） |
+| `AI_MODEL` | 模型名，如 `deepseek-chat` |
+| `AI_TOKEN` | 自定义访问口令，随便一段长字符串；App 里要填同一个 |
+
+保存后重新 Deploy 一次。然后在 App 里点「AI 拆分 → 服务设置」，填：
+
+```
+AI 服务地址：https://allinone-sync.<你的子域>.workers.dev
+访问口令：与 AI_TOKEN 一致
+```
+
+点「保存并检测」，显示已连接即可。地址和口令只存在当前浏览器（`allinone.ai.endpoint.v1` / `allinone.ai.token.v1`），不进同步数据和导出备份。地址留空 = 用同源 `/api/ai`，即本机 `server.mjs`。
 
 ## 已知限制
 

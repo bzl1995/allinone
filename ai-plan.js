@@ -65,9 +65,30 @@
     return day;
   }
 
+  const AI_ENDPOINT_KEY = "allinone.ai.endpoint.v1";
+  const AI_TOKEN_KEY = "allinone.ai.token.v1";
+
+  function aiEndpoint() {
+    return (localStorage.getItem(AI_ENDPOINT_KEY) || "").trim().replace(/\/+$/, "");
+  }
+  function aiToken() {
+    return localStorage.getItem(AI_TOKEN_KEY) || "";
+  }
+  function saveAiConfig(endpoint, token) {
+    const clean = String(endpoint || "").trim().replace(/\/+$/, "");
+    if (clean) localStorage.setItem(AI_ENDPOINT_KEY, clean);
+    else localStorage.removeItem(AI_ENDPOINT_KEY);
+    if (token) localStorage.setItem(AI_TOKEN_KEY, token);
+    else localStorage.removeItem(AI_TOKEN_KEY);
+  }
+
   async function api(path, options) {
-    const res = await fetch(path, {
-      headers: { "content-type": "application/json" },
+    const headers = { "content-type": "application/json" };
+    const token = aiToken();
+    if (token) headers["x-ai-token"] = token;
+    const base = aiEndpoint();
+    const res = await fetch(base ? base + path : path, {
+      headers,
       cache: "no-store",
       ...options,
     });
@@ -83,9 +104,10 @@
 
   async function loadStatus() {
     try {
-      configStatus = await api("/api/ai/status");
-    } catch {
-      configStatus = null;
+      const data = await api("/api/ai/status");
+      configStatus = { configured: Boolean(data?.configured), model: data?.model || "", error: "" };
+    } catch (err) {
+      configStatus = { configured: false, model: "", error: err?.message || "无法连接 AI 服务" };
     }
   }
 
@@ -110,7 +132,10 @@
       <div class="ai-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="aiPlanTitle">
         <div class="ai-modal-head">
           <div><h2 id="aiPlanTitle">AI 拆解目标</h2><p>一个目标对应一个项目，项目下分阶段计划，计划再落到具体日期的任务。</p></div>
-          <button class="ai-modal-close" type="button" data-ai-action="close" aria-label="关闭">×</button>
+          <div class="ai-modal-head-actions">
+            <button class="text-btn" type="button" data-ai-action="open-config">服务设置</button>
+            <button class="ai-modal-close" type="button" data-ai-action="close" aria-label="关闭">×</button>
+          </div>
         </div>
         <div class="ai-modal-body" id="aiPlanBody"></div>
       </div>`;
@@ -141,21 +166,59 @@
       </div>`;
   }
 
+  function configMarkup() {
+    const endpoint = aiEndpoint();
+    const error = configStatus?.error ? `<p class="ai-plan-muted">最近一次检测：${esc(configStatus.error)}</p>` : "";
+    const state = configStatus?.configured
+      ? `<p class="ai-plan-muted">已连接${configStatus.model ? `，模型 ${esc(configStatus.model)}` : ""}</p>`
+      : "";
+    return `
+      <div class="ai-plan-empty ai-config-panel">
+        <p>AI 拆解需要一个能调用模型的接口：可以填部署在 Cloudflare Worker 上的远端地址（手机、电脑都能用），也可以留空使用本机 server.mjs 的同源接口。</p>
+        <label class="field"><span>AI 服务地址（留空 = 同源本机服务）</span>
+          <input class="input" id="aiEndpointInput" maxlength="200" placeholder="https://allinone-sync.xxx.workers.dev" value="${esc(endpoint)}" />
+        </label>
+        <label class="field"><span>访问口令</span>
+          <input class="input" id="aiTokenInput" type="password" maxlength="200" autocomplete="off" placeholder="Worker 里配置的 AI_TOKEN" />
+        </label>
+        ${state}${error}
+        <div class="ai-form-actions">
+          <button class="btn green" type="button" data-ai-action="save-ai-config">保存并检测</button>
+          <button class="btn secondary" type="button" data-ai-action="close">关闭</button>
+          <span class="ai-plan-status" id="aiPlanStatus" role="status"></span>
+        </div>
+        <p class="ai-plan-note">地址和口令只存在这台设备的浏览器里，不进入同步数据和导出备份。模型 API Key 只放在 Worker Secret 中，前端拿不到。</p>
+      </div>`;
+  }
+
+  function showConfig() {
+    document.getElementById("aiPlanBody").innerHTML = configMarkup();
+  }
+
+  async function saveConfigFromForm() {
+    const endpoint = document.getElementById("aiEndpointInput")?.value || "";
+    const token = document.getElementById("aiTokenInput")?.value || "";
+    saveAiConfig(endpoint, token);
+    setStatus("正在检测…");
+    await loadStatus();
+    if (configStatus?.configured) {
+      openModal();
+      notify("AI 服务已连接");
+    } else {
+      showConfig();
+      setStatus(configStatus?.error || "服务未配置好，请检查地址和口令", "danger");
+    }
+  }
+
   function openModal() {
     modalShell();
     modal.hidden = false;
     document.body.classList.add("ai-modal-open");
-    const body = document.getElementById("aiPlanBody");
     if (!configStatus?.configured) {
-      body.innerHTML = `
-        <div class="ai-plan-empty">
-          <p>AI 拆解接口由后台统一配置，前台不需要也不能填写。当前后台还没有配置接口，请联系维护者在服务器端 .data/ai-config.json 或环境变量里设置接口地址、API Key 和模型名。</p>
-          <div class="ai-form-actions">
-            <button class="btn secondary" type="button" data-ai-action="close">关闭</button>
-          </div>
-        </div>`;
+      showConfig();
       return;
     }
+    const body = document.getElementById("aiPlanBody");
     previewPlan = null;
     previewMeta = null;
     body.innerHTML = formMarkup();
@@ -511,6 +574,8 @@
     if (!button) return;
     const action = button.dataset.aiAction;
     if (action === "close") closeModal();
+    else if (action === "open-config") showConfig();
+    else if (action === "save-ai-config") await saveConfigFromForm();
     else if (action === "clarify") await requestClarify();
     else if (action === "generate") await generate(false);
     else if (action === "generate-skip") await generate(true);
