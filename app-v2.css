@@ -962,11 +962,10 @@ body.modal-open { overflow: hidden; }
 .mobile-nav-v2, .mobile-more-sheet, .mobile-more-backdrop { display: none; }
 
 @container (min-width: 801px) {
-  .home-top { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; align-items: stretch; }
+  .home-top { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
   .home-left-stack { display: contents; }
-  .home-left-stack > article:first-child { grid-column: 1; grid-row: 1; }
-  .home-left-stack > article:last-child { grid-column: 1; grid-row: 2; }
-  .progress-overview-card { grid-column: 2; grid-row: 1 / span 2; height: 100%; min-height: 0; overflow: visible; align-self: stretch; }
+  .home-left-stack > article:first-child { grid-column: 1; grid-row: 1; height: 100%; }
+  .progress-overview-card { grid-column: 2; grid-row: 1; height: 100%; min-height: 0; overflow: visible; align-self: stretch; }
   .progress-overview-card #homeGoals { flex: 1; }
 }
 
