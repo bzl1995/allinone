@@ -635,7 +635,7 @@ html[lang="en"] .date-nav-btn[data-action="fitness-calendar-today"] { min-width:
 .project-progress { margin: 16px 0 0; }
 .project-progress label { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; font-size: var(--text-sm); }
 input[type="range"] { width: 100%; accent-color: var(--green); }
-.project-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; }
+.project-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .project-overview-row { display: grid; gap: 8px; }
 .project-overview-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .project-overview-meta strong { overflow: hidden; font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }

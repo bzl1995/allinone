@@ -1,9 +1,9 @@
-const CACHE_NAME = "allinone-v162-shell";
+const CACHE_NAME = "allinone-v163-shell";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest?v=5",
-  "./app-v2.css?v=169",
+  "./app-v2.css?v=170",
   "./app-v2.js?v=168",
   "./ai-plan.js?v=9",
   "./assets/xiaohongshu.svg?v=1",
