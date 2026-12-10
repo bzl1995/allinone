@@ -1317,6 +1317,7 @@ html::-webkit-scrollbar-corner, body::-webkit-scrollbar-corner, .v2-shell::-webk
 .goal-swipe-row.is-open .goal-swipe-content { opacity: .88; }
 .goal-swipe-row.is-dragging .goal-swipe-content, .goal-swipe-row.is-dragging .goal-swipe-delete { transition: none; }
 .goal-swipe-hint { display: block; margin-top: 8px; color: var(--muted); font-size: var(--text-sm); }
+.focus-swipe-row, .focus-swipe-row .goal-swipe-content, .focus-swipe-row .goal-swipe-delete { border-radius: 14px; }
 .project-flash { animation: projectFlash 1.6s ease; }
 @keyframes projectFlash { 0%, 100% { box-shadow: none; } 20%, 60% { box-shadow: 0 0 0 3px var(--focus); } }
 

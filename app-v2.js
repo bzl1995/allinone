@@ -2809,13 +2809,18 @@
       const done = isCompletedProject(project);
       const progress = projectProgress(project);
       const status = done ? uiText("已完成", "Completed") : (project.status || "");
-      return `<button class="focus-project${done ? " is-done" : ""}" type="button" data-action="open-project" data-id="${esc(project.id)}">
-        <span class="focus-project-top"><strong>${esc(project.title)}</strong><b>${progress}%</b></span>
-        <span class="focus-project-meta">${esc([project.area, status].filter(Boolean).join(" · ") || uiText("未分类", "Uncategorized"))}</span>
-        <span class="progress-track"><span style="width:${progress}%"></span></span>
-        ${project.next ? `<span class="focus-project-next">${esc(uiText("下一步", "Next"))}：${esc(project.next)}</span>` : ""}
-      </button>`;
-    }).join("")}</div>`;
+      return `<div class="goal-swipe-row focus-swipe-row" data-project-swipe="${esc(project.id)}">
+        <button class="goal-swipe-delete" type="button" data-action="delete-project" data-id="${esc(project.id)}" aria-label="${uiText("删除项目", "Delete project")} ${esc(project.title)}">${uiText("删除", "Delete")}</button>
+        <div class="goal-swipe-content">
+          <button class="focus-project${done ? " is-done" : ""}" type="button" data-action="open-project" data-id="${esc(project.id)}">
+            <span class="focus-project-top"><strong>${esc(project.title)}</strong><b>${progress}%</b></span>
+            <span class="focus-project-meta">${esc([project.area, status].filter(Boolean).join(" · ") || uiText("未分类", "Uncategorized"))}</span>
+            <span class="progress-track"><span style="width:${progress}%"></span></span>
+            ${project.next ? `<span class="focus-project-next">${esc(uiText("下一步", "Next"))}：${esc(project.next)}</span>` : ""}
+          </button>
+        </div>
+      </div>`;
+    }).join("")}</div>${projects.length ? `<small class="goal-swipe-hint">${uiText("左滑项目可删除", "Swipe left to delete")}</small>` : ""}`;
   }
 
   function projectLogsOn(key) {
@@ -5315,9 +5320,20 @@
     renderFootprints();
   }, { passive: false });
 
-  // 年度目标左滑删除：拖动行，露出右侧删除按钮
+  // 年度目标 / 近期重点项目左滑删除：拖动行，露出右侧删除按钮
   const GOAL_SWIPE_REVEAL = 84;
   const goalSwipeState = { row: null, startX: 0, startY: 0, offset: 0, base: 0, axis: "" };
+  let swipeClickBlockRow = null;
+
+  // 拖动结束后浏览器还会补一个 click，这里拦掉，避免误打开项目
+  document.addEventListener("click", (event) => {
+    const row = swipeClickBlockRow;
+    if (!row) return;
+    swipeClickBlockRow = null;
+    if (!row.contains(event.target) || !event.target.closest(".goal-swipe-content")) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   function closeGoalSwipes(exceptRow = null) {
     document.querySelectorAll(".goal-swipe-row.is-open").forEach((row) => {
@@ -5337,13 +5353,14 @@
   }
 
   document.addEventListener("pointerdown", (event) => {
-    const row = event.target.closest("[data-goal-swipe]");
+    const row = event.target.closest("[data-goal-swipe], [data-project-swipe]");
     if (!row) {
       closeGoalSwipes();
       return;
     }
-    if (event.target.closest("[data-action='delete-goal']")) return;
+    if (event.target.closest(".goal-swipe-delete")) return;
     if (row.classList.contains("is-open")) {
+      swipeClickBlockRow = row;
       closeGoalSwipes();
       return;
     }
@@ -5393,6 +5410,7 @@
     if (content) { content.style.transition = ""; content.style.opacity = ""; }
     if (del) { del.style.opacity = ""; del.style.transform = ""; }
     const open = goalSwipeState.axis === "x" && goalSwipeState.offset <= -GOAL_SWIPE_REVEAL / 2;
+    if (goalSwipeState.axis === "x" && goalSwipeState.offset <= -6) swipeClickBlockRow = row;
     row.classList.toggle("is-open", open);
     closeGoalSwipes(row);
     goalSwipeState.row = null;
